@@ -641,6 +641,7 @@ export class AbhiNotchComponent implements OnInit, OnDestroy {
     const next = !this.isExpanded();
     this.isExpanded.set(next);
     if (next) {
+      this.activeTab.set('CENTER'); // Always default to CENTER tab as requested by Mamu!
       this.botMood.set('happy');
     }
   }

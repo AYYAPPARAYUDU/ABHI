@@ -51,10 +51,10 @@
           <div class="extended-hover-snippet animate-fade-in">
             <span class="clock-time">{{ currentTimeStr() }}</span>
             <span class="bullet-sep">•</span>
-            <span class="model-badge-notch font-mono" style="font-size: 10px; color: #38bdf8; background: rgba(56, 189, 248, 0.15); padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(56, 189, 248, 0.3);">abhi:latest</span>
+            <span class="model-badge-notch font-mono" style="font-size: 10px; color: #f43c50; background: rgba(244, 60, 80, 0.15); padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(244, 60, 80, 0.3);">abhi:latest</span>
             <span class="bullet-sep">•</span>
             @if (activeTaskGoal()) {
-              <span class="status-cut text-cyan" style="max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">⚡ {{ activeTaskGoal() }}</span>
+              <span class="status-cut text-crimson" style="max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f43c50;">⚡ {{ activeTaskGoal() }}</span>
             } @else if (isPlaying()) {
               <span class="music-cut">♫ {{ trackTitle() }}</span>
             } @else if (isTimerRunning()) {
@@ -69,9 +69,9 @@
           <div class="compact-hover-snippet">
             @if (activeTaskGoal()) {
               <div class="pill-task-snippet" style="display: flex; align-items: center; gap: 6px;">
-                <span class="task-glyph" style="color: #38bdf8;">⚡</span>
+                <span class="task-glyph" style="color: #f43c50;">⚡</span>
                 <span class="task-title-cut font-mono" style="font-size: 11px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ activeTaskGoal() }}</span>
-                <span class="badge" style="font-size: 9px; padding: 1px 5px; border-radius: 4px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);">{{ activeTaskState() }}</span>
+                <span class="badge" style="font-size: 9px; padding: 1px 5px; border-radius: 4px; background: rgba(244, 60, 80, 0.2); color: #f43c50; border: 1px solid rgba(244, 60, 80, 0.35);">{{ activeTaskState() }}</span>
               </div>
             } @else if (isPlaying()) {
               <div class="pill-music-snippet">
@@ -86,9 +86,9 @@
             } @else {
               <div class="pill-clock-snippet">
                 <span class="clock-time">{{ currentTimeStr() }}</span>
-                <span class="status-dot-green" [style.color]="assistantStatus() === 'processing' ? '#38bdf8' : assistantStatus() === 'speaking' ? '#22c55e' : assistantStatus() === 'listening' ? '#f97316' : '#22c55e'">●</span>
+                <span class="status-dot-green" [style.color]="assistantStatus() === 'processing' ? '#f43c50' : assistantStatus() === 'speaking' ? '#34d399' : assistantStatus() === 'listening' ? '#f59e0b' : '#f43c50'">●</span>
                 <span class="status-tag font-mono">{{ assistantStatusLabel() }}</span>
-                <span class="model-badge-mini font-mono" style="font-size: 9px; color: #38bdf8; opacity: 0.85;">abhi:latest</span>
+                <span class="model-badge-mini font-mono" style="font-size: 9px; color: #f43c50; opacity: 0.9;">abhi:latest</span>
               </div>
             }
           </div>
@@ -134,17 +134,6 @@
 
         <!-- Center: Universal High-Tech Tab Pills -->
         <nav class="island-top-tabs-nav font-mono" aria-label="Notch Tabs">
-          <button
-            type="button"
-            class="top-tab-pill"
-            [class.active]="activeTab() === 'HOME'"
-            (click)="setTab('HOME')"
-            title="Notch Home Deck"
-          >
-            <span class="tab-glyph">🏠</span>
-            <span class="tab-text">Home</span>
-          </button>
-
           <button
             type="button"
             class="top-tab-pill"
@@ -341,9 +330,6 @@
 
                 <!-- Bottom Tab Nav Rail (from Reference Image) -->
                 <div class="bottom-tab-rail font-mono">
-                  <button type="button" class="tab-chip" [class.active]="activeTab() === 'HOME'" (click)="setTab('HOME')">
-                    <span class="chip-glyph">🏠</span><span class="chip-label">HOME</span>
-                  </button>
                   <button type="button" class="tab-chip" [class.active]="activeTab() === 'CENTER'" (click)="setTab('CENTER')">
                     <span class="chip-glyph">⚙️</span><span class="chip-label">CENTER</span>
                   </button>
@@ -828,143 +814,6 @@
             </div>
           }
 
-          <!-- =============================================================== -->
-          <!-- TAB 5: HOME DECK (Fenn.click / Vayli Notch - Exact Match to Image 2!) -->
-          <!-- =============================================================== -->
-          @if (activeTab() === 'HOME') {
-            <div class="module-content home-deck-image2 animate-fade-in font-mono">
-              <div class="home-deck-grid">
-                <!-- Col 1: Timer Card & Coffee Always Toggle -->
-                <div class="home-col col-timer-coffee">
-                  <!-- Card 1: Dial Timer -->
-                  <div class="home-tile tile-timer">
-                    <div class="tile-header-mini">
-                      <span class="tile-glyph-tag">⏱ Timer</span>
-                      <button type="button" class="tile-micro-btn" (click)="resetTimer()" title="Reset">↻</button>
-                    </div>
-                    <div class="dial-timer-center">
-                      <div class="dial-circle-graphic">
-                        <span class="dial-ring-pulse" [class.running]="isTimerRunning()"></span>
-                        <span class="dial-digits">{{ formattedTimer() }}</span>
-                      </div>
-                    </div>
-                    <div class="dial-bottom-actions">
-                      <button type="button" class="btn-micro-step" (click)="stepTimer(-5)" title="Subtract 5 Minutes">-</button>
-                      <button type="button" class="btn-micro-play" (click)="isTimerRunning() ? pauseTimer() : startTimer()" title="Start/Pause Timer">
-                        {{ isTimerRunning() ? '❚❚' : '▶' }}
-                      </button>
-                      <button type="button" class="btn-micro-step" (click)="stepTimer(5)" title="Add 5 Minutes">+</button>
-                    </div>
-                  </div>
-
-                  <!-- Card 2: Coffee Always Keep-Awake Switch -->
-                  <div class="home-tile tile-coffee" (click)="toggleCoffeeAlways()" title="Toggle Coffee Keep-Awake Mode">
-                    <div class="coffee-content-left">
-                      <div class="coffee-title-line">
-                        <span class="coffee-glyph">☕</span>
-                        <span class="coffee-title">Coffee</span>
-                      </div>
-                      <span class="coffee-subtag">{{ isCoffeeAlwaysOn() ? 'Always Awake' : 'Normal Sleep' }}</span>
-                    </div>
-                    <div class="coffee-toggle-pill" [class.active]="isCoffeeAlwaysOn()">
-                      <span class="toggle-knob"></span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Col 2: Late Night Focus Mix Player & Notes Scratchpad -->
-                <div class="home-col col-music-notes">
-                  <!-- Card 3: Mini Music Track -->
-                  <div class="home-tile tile-mini-music">
-                    <div class="tile-header-mini">
-                      <span class="tile-glyph-tag">♫</span>
-                      <span class="tile-time-tag">{{ formattedCurrentTime() }} / {{ formattedRemainingTime() }}</span>
-                    </div>
-                    <div class="mini-music-meta">
-                      <div class="mini-track-name text-truncate">{{ trackTitle() }}</div>
-                      <div class="mini-track-artist text-truncate">{{ trackArtist() }} · Lo-Fi Radio</div>
-                    </div>
-                    <div class="mini-music-actions">
-                      <button type="button" class="mini-ctrl-action" (click)="prevTrack()" title="Previous">⏮</button>
-                      <button type="button" class="mini-ctrl-action play-btn" (click)="togglePlay()" title="Play/Pause">
-                        {{ isPlaying() ? '❚❚' : '▶' }}
-                      </button>
-                      <button type="button" class="mini-ctrl-action" (click)="nextTrack()" title="Next">⏭</button>
-                    </div>
-                  </div>
-
-                  <!-- Card 4: Quick Notes Scratchpad -->
-                  <div class="home-tile tile-notes">
-                    <div class="tile-header-mini">
-                      <span class="tile-glyph-tag">📝 Notes</span>
-                    </div>
-                    <input
-                      type="text"
-                      class="notes-scratch-input"
-                      placeholder="Write something..."
-                      [ngModel]="quickNoteInput()"
-                      (ngModelChange)="quickNoteInput.set($event)"
-                      (keydown.enter)="saveQuickNote()"
-                    />
-                  </div>
-                </div>
-
-                <!-- Col 3: Clipboard Shelf -->
-                <div class="home-col col-clipboard">
-                  <div class="home-tile tile-clipboard">
-                    <div class="tile-header-mini">
-                      <span class="tile-glyph-tag">📋 Clipboard</span>
-                      <span class="tile-action-glyph">↗</span>
-                    </div>
-                    <div class="clipboard-preview-area">
-                      @if (clipboardHistory().length > 0) {
-                        <div class="clip-highlight-card" (click)="copyClip(clipboardHistory()[0])" title="Click to copy">
-                          <span class="clip-highlight-text text-truncate">{{ clipboardHistory()[0].text }}</span>
-                          <span class="clip-highlight-time">{{ clipboardHistory()[0].timeAgo }}</span>
-                        </div>
-                      } @else {
-                        <div class="clip-empty-text">Copy something</div>
-                      }
-                    </div>
-                    <div class="clipboard-footer-meta">
-                      <span>{{ clipboardHistory().length }} items in clipboard</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Col 4: 2x4 Tool Grid (Matches Image 2 Exact Grid!) -->
-                <div class="home-col col-tools-2x4">
-                  <div class="tools-grid-2x4">
-                    <button type="button" class="tool-tile-btn font-mono" title="Text Transform Tool" (click)="copyClip({ id: 'aa', text: 'Text tool ready', timeAgo: 'now' })">
-                      <span class="tile-text-bold">Aa</span>
-                    </button>
-                    <button type="button" class="tool-tile-btn" title="POCO Redwood Sync" (click)="launchApp('poco')">
-                      <span class="tile-icon-glyph">📱</span>
-                      <span class="dot-online-green"></span>
-                    </button>
-                    <button type="button" class="tool-tile-btn" title="Screenshot Capture" (click)="launchApp('screenshot')">
-                      <span class="tile-icon-glyph">⛶</span>
-                    </button>
-                    <button type="button" class="tool-tile-btn" title="Window PiP Dock" (click)="toggleNotchMode()">
-                      <span class="tile-icon-glyph">🗖</span>
-                    </button>
-                    <button type="button" class="tool-tile-btn" title="Copy Current URL / Link" (click)="copyClip({ id: 'link', text: 'http://localhost:4200', timeAgo: 'now' })">
-                      <span class="tile-icon-glyph">🔗</span>
-                    </button>
-                    <button type="button" class="tool-tile-btn" title="Snipping Tool" (click)="launchApp('snippingtool')">
-                      <span class="tile-icon-glyph">✂</span>
-                    </button>
-                    <button type="button" class="tool-tile-btn" title="Windows Terminal" (click)="launchApp('terminal')">
-                      <span class="tile-icon-glyph">⚡</span>
-                    </button>
-                    <button type="button" class="tool-tile-btn" title="Windows Laptop Settings (Global)" (click)="openLaptopSettings()">
-                      <span class="tile-icon-glyph">⚙️</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          }
         </div>
       </div>
     </div>
