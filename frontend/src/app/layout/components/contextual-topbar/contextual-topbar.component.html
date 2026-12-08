@@ -438,29 +438,46 @@
 
           <!-- Drawer Body -->
           <div class="theme-drawer-body">
-            <!-- 1. Quick Mode Segmented Cards (User Specification) -->
+            <!-- 1. Quick Mode Segmented Cards (Humanized & Aesthetic Styles) -->
             <div class="drawer-section-label font-monospace">PRIMARY HUMANIZED STYLES</div>
             <div class="quick-modes-grid">
+              <!-- 0. Crimson Serenity (Official Artwork Wallpaper Master) -->
               <button
                 type="button"
                 class="quick-mode-card"
-                [class.active]="themeService.activeTheme().id === 'obsidian-dark'"
-                (click)="selectThemeMode('dark')"
+                [class.active]="themeService.activeTheme().id === 'crimson-serenity'"
+                (click)="selectThemePreset('crimson-serenity')"
               >
                 <div class="mode-card-header d-flex align-items-center justify-content-between">
-                  <span class="mode-icon">🌙</span>
-                  <span class="color-swatch-pip" style="background: #3882f6;"></span>
+                  <span class="mode-icon">🌸</span>
+                  <span class="color-swatch-pip" style="background: #f43c50;"></span>
                 </div>
                 <div class="mode-meta">
-                  <span class="mode-title">Obsidian Dark</span>
-                  <span class="mode-desc">Pro Developer HUD</span>
+                  <span class="mode-title">Crimson Serenity</span>
+                  <span class="mode-desc">Artwork Master Default</span>
                 </div>
               </button>
 
               <button
                 type="button"
                 class="quick-mode-card"
-                [class.active]="themeService.activeTheme().id === 'modern-light'"
+                [class.active]="themeService.activeTheme().id === 'aurora-obsidian' || themeService.activeTheme().id === 'obsidian-dark'"
+                (click)="selectThemeMode('dark')"
+              >
+                <div class="mode-card-header d-flex align-items-center justify-content-between">
+                  <span class="mode-icon">🌙</span>
+                  <span class="color-swatch-pip" style="background: #00f0ff;"></span>
+                </div>
+                <div class="mode-meta">
+                  <span class="mode-title">Aurora Obsidian</span>
+                  <span class="mode-desc">Pro Cyan & Violet</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                class="quick-mode-card"
+                [class.active]="themeService.activeTheme().id === 'porcelain-light' || themeService.activeTheme().id === 'modern-light'"
                 (click)="selectThemeMode('light')"
               >
                 <div class="mode-card-header d-flex align-items-center justify-content-between">
@@ -469,7 +486,7 @@
                 </div>
                 <div class="mode-meta">
                   <span class="mode-title">Modern Light</span>
-                  <span class="mode-desc">Clean SaaS #2563EB</span>
+                  <span class="mode-desc">Clean SaaS Daylight</span>
                 </div>
               </button>
 
@@ -619,7 +636,7 @@
             <!-- Reset Button -->
             <div class="drawer-footer-actions mt-4 mb-2">
               <button type="button" class="reset-theme-btn font-monospace" (click)="resetThemeToDefault()">
-                ↺ RESTORE RECOMMENDED (OBSIDIAN DARK)
+                🌸 RESTORE ARTWORK DEFAULT (CRIMSON SERENITY)
               </button>
             </div>
           </div>

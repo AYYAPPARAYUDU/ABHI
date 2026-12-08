@@ -1,3 +1,4 @@
+import asyncio
 import inspect
 import logging
 import shlex
@@ -14,6 +15,8 @@ class MCPToolDefinition(BaseModel):
     name: str
     description: str
     inputSchema: dict[str, Any]
+    risk_tier: str = "Tier 1"
+    is_idempotent: bool = True
 
 
 class MCPRegistry:
@@ -58,6 +61,14 @@ class MCPRegistry:
                 raise RuntimeError(err or f"Failed to change volume by {delta}")
             return {"delta": int(delta), "mode": "relative"}
         raise ValueError("Either 'level' or 'delta' must be provided for set_volume.")
+
+    def _handle_get_volume(self) -> dict[str, Any]:
+        """Query master speaker volume state."""
+        return {
+            "status": "active",
+            "message": "Master speaker volume is active and configured on Windows host.",
+            "mode": "master_audio"
+        }
 
     async def _handle_search_knowledge(self, query: str, top_k: int = 5, source_filter: Optional[str] = None) -> dict[str, Any]:
         from backend.app.services.rag.vector_store import vector_store
@@ -156,6 +167,8 @@ class MCPRegistry:
             MCPToolDefinition(
                 name="launch_app",
                 description="Launch host desktop applications or URLs with high speed",
+                risk_tier="Tier 2",
+                is_idempotent=False,
                 inputSchema={
                     "type": "object",
                     "properties": {
@@ -172,6 +185,8 @@ class MCPRegistry:
             MCPToolDefinition(
                 name="set_volume",
                 description="Adjust master speaker volume percentage (0-100)",
+                risk_tier="Tier 2",
+                is_idempotent=False,
                 inputSchema={
                     "type": "object",
                     "properties": {
@@ -181,6 +196,19 @@ class MCPRegistry:
                 }
             ),
             handler=self._handle_set_volume
+        )
+
+        self.register_tool(
+            MCPToolDefinition(
+                name="get_system_volume",
+                description="Query current master speaker audio volume state",
+                risk_tier="Tier 1",
+                inputSchema={
+                    "type": "object",
+                    "properties": {}
+                }
+            ),
+            handler=self._handle_get_volume
         )
 
         self.register_tool(
@@ -266,6 +294,23 @@ class MCPRegistry:
         for key in required:
             if key not in args or args[key] is None or (isinstance(args[key], str) and not args[key].strip()):
                 return f"Missing required argument '{key}' for MCP tool '{tool_def.name}'."
+
+        properties = schema.get("properties", {})
+        type_checks = {
+            "string": lambda value: isinstance(value, str),
+            "integer": lambda value: isinstance(value, int) and not isinstance(value, bool),
+            "number": lambda value: isinstance(value, (int, float)) and not isinstance(value, bool),
+            "boolean": lambda value: isinstance(value, bool),
+            "object": lambda value: isinstance(value, dict),
+            "array": lambda value: isinstance(value, list),
+        }
+        for key, value in args.items():
+            if key not in properties:
+                return f"Unexpected argument '{key}' for MCP tool '{tool_def.name}'."
+            expected_type = properties[key].get("type")
+            checker = type_checks.get(expected_type)
+            if checker and not checker(value):
+                return f"Invalid argument '{key}' for MCP tool '{tool_def.name}': expected {expected_type}."
         return None
 
     async def invoke_tool(self, name: str, args: Optional[dict[str, Any]] = None) -> dict[str, Any]:
@@ -301,9 +346,11 @@ class MCPRegistry:
             accepts_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
             filtered_args = call_args if accepts_kwargs else {k: v for k, v in call_args.items() if k in sig.parameters}
 
-            output = handler(**filtered_args)
-            if inspect.isawaitable(output):
-                output = await output
+            sig = inspect.signature(handler)
+            if inspect.iscoroutinefunction(handler):
+                output = await handler(**filtered_args)
+            else:
+                output = await asyncio.to_thread(handler, **filtered_args)
 
             result = {
                 "success": True,
@@ -324,6 +371,11 @@ class MCPRegistry:
         return result
 
     async def _publish_invocation_event(self, tool_name: str, args: dict[str, Any], result: dict[str, Any]) -> None:
+        sensitive_keys = ("password", "passwd", "secret", "token", "api_key", "authorization", "auth", "private_key")
+        sanitized_args = {
+            key: "[REDACTED]" if any(marker in key.lower() for marker in sensitive_keys) else value
+            for key, value in args.items()
+        }
         try:
             await event_bus.publish(
                 ABHIEvent(
@@ -332,7 +384,7 @@ class MCPRegistry:
                     source="MCPRegistry",
                     data={
                         "tool": tool_name,
-                        "args": args,
+                        "args": sanitized_args,
                         "success": result.get("success", False),
                         "error": result.get("error"),
                     },
@@ -343,6 +395,71 @@ class MCPRegistry:
 
     def list_tools(self) -> list[dict[str, Any]]:
         return [t.model_dump() for t in self.tools.values()]
+
+    def get_tool_risk_tier(self, name: str) -> str:
+        """Resolve security risk tier for target tool (defaulting to Tier 2 for safety)."""
+        tool_def = self.tools.get(name)
+        if tool_def and hasattr(tool_def, "risk_tier") and tool_def.risk_tier:
+            return tool_def.risk_tier
+        return "Tier 2"
+
+    def is_tool_idempotent(self, name: str) -> bool:
+        """Check whether tool is idempotent (safe to retry or read-only)."""
+        tool_def = self.tools.get(name)
+        if tool_def and hasattr(tool_def, "is_idempotent"):
+            return tool_def.is_idempotent
+        return False
+
+    def validate_tool_call(self, name: str, args: Optional[dict[str, Any]] = None) -> tuple[bool, Optional[str]]:
+        """Validate whether tool is registered and required arguments are present and valid."""
+        tool_def = self.tools.get(name)
+        if not tool_def:
+            return False, f"Tool '{name}' is not registered in MCPRegistry."
+        if name not in self.handlers or not callable(self.handlers[name]):
+            return False, f"Tool '{name}' has no registered execution handler."
+        call_args = dict(args or {})
+        err = self._validate_args(tool_def, call_args)
+        if err:
+            return False, err
+        return True, None
+
+    def get_ollama_tool_definitions(
+        self,
+        allowed_tools: Optional[list[str]] = None,
+        max_tier: int = 2
+    ) -> list[dict[str, Any]]:
+        """Export registered MCP tools into standard Ollama function schemas.
+
+        Filters tools by max_tier (Tier 1 = 1, Tier 2 = 2, Tier 3 = 3) and optional allowed_tools list.
+        """
+        tier_map = {"Tier 1": 1, "Tier 2": 2, "Tier 3": 3}
+        definitions: list[dict[str, Any]] = []
+
+        for name, tool_def in self.tools.items():
+            if allowed_tools is not None and name not in allowed_tools:
+                continue
+
+            tool_tier_num = tier_map.get(tool_def.risk_tier, 2)
+            if tool_tier_num > max_tier:
+                continue
+
+            # Ensure valid JSON Schema
+            schema = dict(tool_def.inputSchema or {})
+            if "type" not in schema:
+                schema["type"] = "object"
+            if "properties" not in schema:
+                schema["properties"] = {}
+
+            definitions.append({
+                "type": "function",
+                "function": {
+                    "name": tool_def.name,
+                    "description": tool_def.description,
+                    "parameters": schema
+                }
+            })
+
+        return definitions
 
 
 mcp_registry = MCPRegistry()

@@ -65,28 +65,30 @@
     </div>
   }
 
-  <!-- Closed State: Compact Circular Floating Trigger -->
-  <button
-    type="button"
-    class="fam-trigger-button"
-    [class.active]="isOpen()"
-    (click)="toggle()"
-    [attr.aria-expanded]="isOpen()"
-    aria-haspopup="true"
-    aria-label="Open ABHI Contextual Action Menu"
-    title="ABHI Context Actions (Click to expand)"
-  >
-    <div class="trigger-orb-core">
-      <div class="trigger-ring ring-1"></div>
-      <div class="trigger-ring ring-2"></div>
-      <div class="trigger-center">
-        @if (isOpen()) {
-          <span class="trigger-symbol-close">✕</span>
-        } @else {
-          <span class="trigger-symbol font-monospace">⚡</span>
-        }
+  <!-- Closed State: Compact Circular Floating Trigger (Suppressed when 0 actions exist) -->
+  @if (contextualActions().length > 0) {
+    <button
+      type="button"
+      class="fam-trigger-button"
+      [class.active]="isOpen()"
+      (click)="toggle()"
+      [attr.aria-expanded]="isOpen()"
+      aria-haspopup="true"
+      aria-label="Open ABHI Contextual Action Menu"
+      title="ABHI Context Actions (Click to expand)"
+    >
+      <div class="trigger-orb-core">
+        <div class="trigger-ring ring-1"></div>
+        <div class="trigger-ring ring-2"></div>
+        <div class="trigger-center">
+          @if (isOpen()) {
+            <span class="trigger-symbol-close">✕</span>
+          } @else {
+            <span class="trigger-symbol font-monospace">⚡</span>
+          }
+        </div>
       </div>
-    </div>
-    <div class="trigger-ambient-glow"></div>
-  </button>
+      <div class="trigger-ambient-glow"></div>
+    </button>
+  }
 </div>

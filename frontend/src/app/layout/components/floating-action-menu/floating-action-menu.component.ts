@@ -94,65 +94,9 @@ export class FloatingActionMenuComponent implements AfterViewInit, OnDestroy {
   readonly contextualActions = computed<FloatingActionItem[]>(() => {
     const url = this.currentUrl();
 
-    // 1. Home Page Context Actions
+    // 1. Home Page: Zero buttons - pure automation on Home
     if (url.startsWith('/home') || url === '/') {
-      return [
-        {
-          id: 'home_msg',
-          icon: '💬',
-          label: 'Chat with ABHI',
-          statusBadge: 'AI CHAT',
-          badgeType: 'cyan',
-          tooltip: 'Open persistent streaming AI companion chat',
-          action: () => this.router.navigate(['/messages'])
-        },
-        {
-          id: 'home_ws',
-          icon: '🛰️',
-          label: '3D Workspace Swarm',
-          statusBadge: 'SWARM HQ',
-          badgeType: 'violet',
-          tooltip: 'Enter full-viewport 3D cybernetic bot workspace',
-          action: () => this.router.navigate(['/workspace'])
-        },
-        {
-          id: 'home_health',
-          icon: '🩺',
-          label: 'System Diagnostic',
-          statusBadge: 'PSUTIL',
-          badgeType: 'emerald',
-          tooltip: 'Execute physical hardware vitals and PSUtil check',
-          action: () => this.dispatchQuickAction('Check system health and diagnostics')
-        },
-        {
-          id: 'home_notepad',
-          icon: '📝',
-          label: 'Open Notepad',
-          statusBadge: 'WIN32 UIA',
-          badgeType: 'cyan',
-          tooltip: 'Launch Windows Notepad via native Win32 automation',
-          action: () => this.dispatchQuickAction('Open notepad')
-        },
-        {
-          id: 'home_ast',
-          icon: '🛡️',
-          label: 'AST Code Audit',
-          statusBadge: 'GUARD',
-          badgeType: 'amber',
-          tooltip: 'Run AST syntax parser and security boundaries audit',
-          action: () => this.dispatchQuickAction('Run AST code audit and verification')
-        },
-        {
-          id: 'home_estop',
-          icon: '🛑',
-          label: 'Emergency Stop',
-          statusBadge: 'HALT ALL',
-          badgeType: 'coral',
-          tooltip: 'Immediately revoke leases and stop background tasks',
-          action: () => this.triggerEmergencyStop(),
-          isDestructive: true
-        }
-      ];
+      return [];
     }
 
     // 2. Workspace Context Actions

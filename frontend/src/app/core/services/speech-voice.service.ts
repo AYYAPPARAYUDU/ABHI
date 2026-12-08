@@ -575,18 +575,43 @@ export class SpeechVoiceService {
     this.speechFloorState.set('SPEAKING');
 
     const spokenText = req.text;
-    const isJarvis = req.speakerId === 'JARVIS' || this.personaMode() === 'JARVIS';
+    const persona = this.personaMode();
+    const speaker = req.speakerId?.toUpperCase() || persona;
     const lang = this.selectedLanguage();
 
-    let voice = isJarvis ? 'en-GB-RyanNeural' : 'en-IE-EmilyNeural';
-    let voiceDesc = `${req.speakerName} (Acoustic Floor)`;
+    // Map distinct human persona voices from Kokoro-82M (am_adam, bm_george, bf_emma, af_bella, am_michael)
+    let voice = 'abhi'; // default brotherly voice (am_adam)
+    let voiceDesc = `${req.speakerName} (Kokoro Neural Human)`;
+
+    if (speaker.includes('JARVIS') || persona === 'JARVIS') {
+      voice = 'jarvis'; // British gentleman commander (bm_george)
+      voiceDesc = 'J.A.R.V.I.S. (British Commander · Kokoro)';
+    } else if (speaker.includes('FRIDAY') || persona === 'FRIDAY') {
+      voice = 'friday'; // British/Irish female companion (bf_emma)
+      voiceDesc = 'F.R.I.D.A.Y. (British Articulate · Kokoro)';
+    } else if (speaker.includes('COMPANION') || speaker.includes('FRIEND') || speaker.includes('BELLA')) {
+      voice = 'companion'; // Expressive natural human (af_bella)
+      voiceDesc = 'Bella (Warm Companion · Kokoro)';
+    } else if (speaker.includes('CRITIC') || speaker.includes('QA')) {
+      voice = 'critic'; // Sharp QA auditor (bm_lewis)
+      voiceDesc = 'The Critic (Analytical · Kokoro)';
+    } else if (speaker.includes('RESEARCH') || speaker.includes('MINER')) {
+      voice = 'researcher'; // Thoughtful researcher (af_sarah)
+      voiceDesc = 'Deep Researcher (Kokoro)';
+    } else {
+      voice = 'abhi'; // Brotherly warmth (am_adam)
+      voiceDesc = 'ABHI (Brother AI · Kokoro)';
+    }
 
     if (lang === 'te') {
-      voice = isJarvis ? 'te-IN-MohanNeural' : 'te-IN-ShrutiNeural';
+      voice = 'telugu';
+      voiceDesc = `${req.speakerName} (Telugu Neural Mohan)`;
     } else if (lang === 'hi') {
-      voice = isJarvis ? 'hi-IN-MadhurNeural' : 'hi-IN-SwaraNeural';
+      voice = 'hindi';
+      voiceDesc = `${req.speakerName} (Hindi Neural Madhur)`;
     } else if (lang === 'ta') {
-      voice = isJarvis ? 'ta-IN-ValluvarNeural' : 'ta-IN-PallaviNeural';
+      voice = 'tamil';
+      voiceDesc = `${req.speakerName} (Tamil Neural Valluvar)`;
     }
     this.selectedVoiceName.set(voiceDesc);
 

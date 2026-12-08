@@ -475,8 +475,18 @@ class AbhiGlobalTopNotch(ctk.CTk):
     def _get_position_file(self) -> str:
         return os.path.join(APP_ROOT, "project_data", "desktop", "notch_position.json")
 
+    def get_center_x(self, unscaled_w: int) -> int:
+        """Computes true physical horizontal center for any unscaled CTk window width, accounting for Win32 DPI scaling."""
+        scale = ctk.ScalingTracker.get_window_scaling(self) or 1.0
+        phys_w = round(unscaled_w * scale)
+        phys_screen_w = user32.GetSystemMetrics(0)
+        return max(0, (phys_screen_w - phys_w) // 2)
+
     def _load_saved_position(self):
-        center_x = (self.screen_width - self.compact_w) // 2
+        self.screen_width = user32.GetSystemMetrics(0)
+        self.screen_height = user32.GetSystemMetrics(1)
+        center_x = self.get_center_x(self.compact_w)
+
         try:
             pos_file = self._get_position_file()
             if os.path.exists(pos_file):
@@ -485,25 +495,34 @@ class AbhiGlobalTopNotch(ctk.CTk):
                     saved_mode = data.get("dock_mode", "TOP_CENTER")
                     saved_x = data.get("pos_x")
                     saved_y = data.get("pos_y")
-                    self.dock_mode = saved_mode
 
-                    if saved_mode == "TOP_CENTER" or (saved_y == 0 and abs(saved_x - center_x) < 200):
+                    if saved_mode == "TOP_CENTER" or saved_x is None:
                         self.dock_mode = "TOP_CENTER"
                         self.pos_x = center_x
                         self.pos_y = 0
                         return
                     elif saved_mode == "TOP_LEFT":
-                        self.pos_x = 40
+                        self.dock_mode = "TOP_LEFT"
+                        self.pos_x = 24
                         self.pos_y = 0
                         return
                     elif saved_mode == "TOP_RIGHT":
-                        self.pos_x = self.screen_width - self.compact_w - 40
+                        scale = ctk.ScalingTracker.get_window_scaling(self) or 1.0
+                        phys_w = round(self.compact_w * scale)
+                        self.dock_mode = "TOP_RIGHT"
+                        self.pos_x = max(0, self.screen_width - phys_w - 24)
                         self.pos_y = 0
                         return
-                    elif isinstance(saved_x, int) and isinstance(saved_y, int):
-                        if 0 <= saved_x <= (self.screen_width - self.compact_w) and 0 <= saved_y <= (self.screen_height - self.compact_h):
-                            self.pos_x = saved_x
-                            self.pos_y = saved_y
+                    elif isinstance(saved_x, (int, float)) and isinstance(saved_y, (int, float)):
+                        sx = int(saved_x)
+                        sy = int(saved_y)
+                        scale = ctk.ScalingTracker.get_window_scaling(self) or 1.0
+                        phys_w = round(self.compact_w * scale)
+                        phys_h = round(self.compact_h * scale)
+                        if 0 <= sx <= (self.screen_width - phys_w) and 0 <= sy <= (self.screen_height - phys_h):
+                            self.pos_x = sx
+                            self.pos_y = sy
+                            self.dock_mode = saved_mode
                             return
         except Exception:
             pass
@@ -528,7 +547,6 @@ class AbhiGlobalTopNotch(ctk.CTk):
                 }, f, indent=2)
         except Exception:
             pass
-            pass
 
     def _save_notch_theme(self):
         try:
@@ -552,7 +570,7 @@ class AbhiGlobalTopNotch(ctk.CTk):
                         return
         except Exception:
             pass
-        self.current_theme_key = "obsidian_dark"
+        self.current_theme_key = "crimson_serenity"
         self.theme = THEMES[self.current_theme_key]
 
     def cycle_theme(self):
@@ -818,7 +836,7 @@ class AbhiGlobalTopNotch(ctk.CTk):
 
     def toggle_floating_mode(self):
         """Toggles strictly between Docked Top-Center and Free-Floating mode as requested by Mamu."""
-        scale = ctk.ScalingTracker.get_window_scaling(self)
+        scale = ctk.ScalingTracker.get_window_scaling(self) or 1.0
         cur_w = self.expanded_w if self.is_expanded else self.compact_w
         cur_h = self.expanded_h if self.is_expanded else self.compact_h
         phys_w = round(cur_w * scale)
@@ -827,12 +845,12 @@ class AbhiGlobalTopNotch(ctk.CTk):
         if getattr(self, "dock_mode", "TOP_CENTER") == "FLOATING":
             # Snap back to top center dock
             self.dock_mode = "TOP_CENTER"
-            self.pos_x = (self.screen_width - cur_w) // 2
+            self.pos_x = self.get_center_x(cur_w)
             self.pos_y = 0
         else:
             # Switch to free floating: place gently below top bar so user can drag freely
             self.dock_mode = "FLOATING"
-            self.pos_x = (self.screen_width - cur_w) // 2
+            self.pos_x = self.get_center_x(cur_w)
             self.pos_y = 60
 
         self.geometry(f"{cur_w}x{cur_h}+{self.pos_x}+{self.pos_y}")
@@ -863,23 +881,24 @@ class AbhiGlobalTopNotch(ctk.CTk):
     def set_dock_mode(self, mode: str):
         """Sets the dynamic positioning dock mode and updates window placement."""
         self.dock_mode = mode
-        scale = ctk.ScalingTracker.get_window_scaling(self)
+        scale = ctk.ScalingTracker.get_window_scaling(self) or 1.0
         cur_w = self.expanded_w if self.is_expanded else self.compact_w
         cur_h = self.expanded_h if self.is_expanded else self.compact_h
         phys_w = round(cur_w * scale)
         phys_h = round(cur_h * scale)
+        phys_screen_w = user32.GetSystemMetrics(0)
 
         if mode == "TOP_CENTER":
-            self.pos_x = (self.screen_width - cur_w) // 2
+            self.pos_x = self.get_center_x(cur_w)
             self.pos_y = 0
         elif mode == "TOP_LEFT":
-            self.pos_x = 40
+            self.pos_x = 24
             self.pos_y = 0
         elif mode == "TOP_RIGHT":
-            self.pos_x = self.screen_width - cur_w - 40
+            self.pos_x = max(0, phys_screen_w - phys_w - 24)
             self.pos_y = 0
         elif mode == "FLOATING":
-            self.pos_x = (self.screen_width - cur_w) // 2
+            self.pos_x = self.get_center_x(cur_w)
             self.pos_y = 60
 
         self.geometry(f"{cur_w}x{cur_h}+{self.pos_x}+{self.pos_y}")
@@ -918,6 +937,8 @@ class AbhiGlobalTopNotch(ctk.CTk):
         widget.bind("<ButtonPress-1>", self._on_drag_press, add="+")
         widget.bind("<B1-Motion>", self._on_drag_motion, add="+")
         widget.bind("<ButtonRelease-1>", lambda e, act=click_action: self._on_drag_release(e, act), add="+")
+        # Direct double-click for guaranteed instant action
+        widget.bind("<Double-Button-1>", lambda e, act=click_action: (act() if act else self.toggle_mode()), add="+")
 
     def _on_drag_press(self, event):
         self._drag_start_x = event.x_root
@@ -927,49 +948,55 @@ class AbhiGlobalTopNotch(ctk.CTk):
         self._has_dragged = False
 
     def _on_drag_motion(self, event):
-        dx = event.x_root - self._drag_start_x
-        dy = event.y_root - self._drag_start_y
-        if abs(dx) > 10 or abs(dy) > 10:
+        scale = ctk.ScalingTracker.get_window_scaling(self) or 1.0
+        dx = (event.x_root - self._drag_start_x) / scale
+        dy = (event.y_root - self._drag_start_y) / scale
+
+        # Safe drag threshold: require at least 16px intentional motion so normal clicks are NEVER swallowed
+        if abs(dx) > 16 or abs(dy) > 16:
             self._has_dragged = True
-            scale = ctk.ScalingTracker.get_window_scaling(self)
             cur_w = self.expanded_w if self.is_expanded else self.compact_w
             cur_h = self.expanded_h if self.is_expanded else self.compact_h
             phys_w = round(cur_w * scale)
             phys_h = round(cur_h * scale)
+            phys_screen_w = user32.GetSystemMetrics(0)
+            phys_screen_h = user32.GetSystemMetrics(1)
 
-            new_x = self._drag_window_x + dx
-            new_y = self._drag_window_y + dy
-            # Keep within visible screen bounds
-            new_x = max(0, min(self.screen_width - cur_w, new_x))
-            new_y = max(0, min(self.screen_height - cur_h, new_y))
+            new_x = int(round(self._drag_window_x + dx))
+            new_y = int(round(self._drag_window_y + dy))
+
+            # Keep cleanly within visible physical screen bounds
+            new_x = max(0, min(phys_screen_w - phys_w, new_x))
+            new_y = max(0, min(phys_screen_h - phys_h, new_y))
 
             self.pos_x = new_x
             self.pos_y = new_y
             self.geometry(f"{cur_w}x{cur_h}+{self.pos_x}+{self.pos_y}")
-            radius = round(20 * scale) if self.is_expanded else (phys_h // 2)
-            self._apply_native_round_region(phys_w, phys_h, radius)
 
     def _on_drag_release(self, event, click_action=None):
-        scale = ctk.ScalingTracker.get_window_scaling(self)
+        scale = ctk.ScalingTracker.get_window_scaling(self) or 1.0
         cur_w = self.expanded_w if self.is_expanded else self.compact_w
         cur_h = self.expanded_h if self.is_expanded else self.compact_h
         phys_w = round(cur_w * scale)
         phys_h = round(cur_h * scale)
+        phys_screen_w = user32.GetSystemMetrics(0)
 
         if getattr(self, "_has_dragged", False):
             self._has_dragged = False
-            # Dynamic Snap / Auto-Docking Physics:
-            center_x = (self.screen_width - cur_w) // 2
-            if self.pos_y < 50:
-                self.pos_y = 0
-                if abs(self.pos_x - center_x) < 200:
+            # Dynamic Snap / Magnetic Auto-Docking Physics:
+            center_x = self.get_center_x(cur_w)
+            snap_threshold = 120
+
+            if self.pos_y < 60:
+                self.pos_y = 0  # Magnetically snap to top edge
+                if abs(self.pos_x - center_x) < snap_threshold:
                     self.pos_x = center_x
                     self.dock_mode = "TOP_CENTER"
-                elif self.pos_x < 250:
-                    self.pos_x = 40
+                elif self.pos_x < snap_threshold:
+                    self.pos_x = 24
                     self.dock_mode = "TOP_LEFT"
-                elif self.pos_x > (self.screen_width - cur_w - 250):
-                    self.pos_x = self.screen_width - cur_w - 40
+                elif self.pos_x > (phys_screen_w - phys_w - snap_threshold):
+                    self.pos_x = max(0, phys_screen_w - phys_w - 24)
                     self.dock_mode = "TOP_RIGHT"
                 else:
                     self.dock_mode = "TOP_CUSTOM"
@@ -983,6 +1010,7 @@ class AbhiGlobalTopNotch(ctk.CTk):
             self._update_top_navbar_toggles()
             self._save_notch_position()
         else:
+            # Clean Click: Execute requested action immediately without fail!
             if click_action:
                 click_action()
             else:
@@ -1000,18 +1028,24 @@ class AbhiGlobalTopNotch(ctk.CTk):
             self.attributes("-topmost", True)
         except Exception:
             pass
-        self.after(1000, self._enforce_topmost)
+        self.after(2000, self._enforce_topmost)
 
     def _update_geometry(self):
-        scale = ctk.ScalingTracker.get_window_scaling(self)
+        scale = ctk.ScalingTracker.get_window_scaling(self) or 1.0
         w = self.expanded_w if self.is_expanded else self.compact_w
         h = self.expanded_h if self.is_expanded else self.compact_h
         phys_w = round(w * scale)
         phys_h = round(h * scale)
+        phys_screen_w = user32.GetSystemMetrics(0)
+        phys_screen_h = user32.GetSystemMetrics(1)
 
-        self.pos_x = max(0, min(self.screen_width - w, self.pos_x))
-        if self.pos_y + h > self.screen_height:
-            self.pos_y = max(0, self.screen_height - h)
+        if getattr(self, "dock_mode", "TOP_CENTER") == "TOP_CENTER":
+            self.pos_x = self.get_center_x(w)
+            self.pos_y = 0
+        else:
+            self.pos_x = max(0, min(phys_screen_w - phys_w, self.pos_x))
+            if self.pos_y + phys_h > phys_screen_h:
+                self.pos_y = max(0, phys_screen_h - phys_h)
 
         self.geometry(f"{w}x{h}+{self.pos_x}+{self.pos_y}")
         self.update_idletasks()
@@ -1019,128 +1053,82 @@ class AbhiGlobalTopNotch(ctk.CTk):
         self._apply_native_round_region(phys_w, phys_h, radius)
 
     def expand_notch(self):
-        if self.is_expanded or getattr(self, "_is_animating", False):
+        if self.is_expanded:
             return
+        self.is_expanded = True
+        self._is_animating = False
 
-        scale = ctk.ScalingTracker.get_window_scaling(self)
+        scale = ctk.ScalingTracker.get_window_scaling(self) or 1.0
         target_w = self.expanded_w
         target_h = self.expanded_h
         phys_target_w = round(target_w * scale)
         phys_target_h = round(target_h * scale)
+        phys_screen_w = user32.GetSystemMetrics(0)
+        phys_screen_h = user32.GetSystemMetrics(1)
 
         mode = getattr(self, "dock_mode", "TOP_CENTER")
         if mode == "TOP_CENTER":
-            self.pos_x = (self.screen_width - target_w) // 2
+            self.pos_x = self.get_center_x(target_w)
             self.pos_y = 0
         elif mode == "TOP_LEFT":
-            self.pos_x = 40
+            self.pos_x = 24
             self.pos_y = 0
         elif mode == "TOP_RIGHT":
-            self.pos_x = self.screen_width - target_w - 40
+            self.pos_x = max(0, phys_screen_w - phys_target_w - 24)
             self.pos_y = 0
         else:
-            center_x = self.pos_x + (self.compact_w // 2)
-            self.pos_x = max(0, min(self.screen_width - target_w, center_x - (target_w // 2)))
-            self.pos_y = max(0, min(self.screen_height - target_h, self.pos_y))
-
-        self.is_expanded = True
-        self._is_animating = True
-
-        # Always ensure CENTER tab is default active tab on expand as requested by Mamu!
-        self.set_tab("CENTER")
+            center_x = self.pos_x + (round(self.compact_w * scale) // 2)
+            self.pos_x = max(0, min(phys_screen_w - phys_target_w, center_x - (phys_target_w // 2)))
+            self.pos_y = max(0, min(phys_screen_h - phys_target_h, self.pos_y))
 
         self.compact_frame.pack_forget()
         self.expanded_frame.pack(fill="both", expand=True)
-
-        # Smooth dynamic easing steps (macOS Dynamic Island physics over ~56ms)
-        h_steps = [140, 260, 350, target_h]
-        w_steps = [480, 600, 700, target_w]
-
-        def _step_expand(idx):
-            if idx >= len(h_steps):
-                self._is_animating = False
-                self.geometry(f"{target_w}x{target_h}+{self.pos_x}+{self.pos_y}")
-                self.update_idletasks()
-                self._apply_native_round_region(phys_target_w, phys_target_h, round(20 * scale))
-                self._update_top_navbar_toggles()
-                self._save_notch_position()
-                if hasattr(self, "input_entry"):
-                    self.input_entry.focus_set()
-                return
-
-            cur_w_step = w_steps[idx]
-            cur_h_step = h_steps[idx]
-            step_phys_w = round(cur_w_step * scale)
-            step_phys_h = round(cur_h_step * scale)
-
-            if mode == "TOP_CENTER":
-                step_x = (self.screen_width - cur_w_step) // 2
-            else:
-                step_x = self.pos_x
-
-            self.geometry(f"{cur_w_step}x{cur_h_step}+{step_x}+{self.pos_y}")
-            self._apply_native_round_region(step_phys_w, step_phys_h, round(20 * scale))
-            self.after(14, lambda: _step_expand(idx + 1))
-
-        _step_expand(0)
+        self.geometry(f"{target_w}x{target_h}+{self.pos_x}+{self.pos_y}")
+        self.update_idletasks()
+        self._apply_native_round_region(phys_target_w, phys_target_h, round(20 * scale))
+        self.set_tab("CENTER")
+        self._update_top_navbar_toggles()
+        self._save_notch_position()
+        self.lift()
+        self.attributes("-topmost", True)
 
     def collapse_notch(self):
-        if not self.is_expanded or self.is_pinned or getattr(self, "_is_animating", False):
+        if not self.is_expanded or self.is_pinned:
             return
+        self.is_expanded = False
+        self._is_animating = False
 
-        scale = ctk.ScalingTracker.get_window_scaling(self)
+        scale = ctk.ScalingTracker.get_window_scaling(self) or 1.0
         target_w = self.compact_w
         target_h = self.compact_h
         phys_target_w = round(target_w * scale)
         phys_target_h = round(target_h * scale)
+        phys_screen_w = user32.GetSystemMetrics(0)
+        phys_screen_h = user32.GetSystemMetrics(1)
 
         mode = getattr(self, "dock_mode", "TOP_CENTER")
         if mode == "TOP_CENTER":
-            self.pos_x = (self.screen_width - target_w) // 2
+            self.pos_x = self.get_center_x(target_w)
             self.pos_y = 0
         elif mode == "TOP_LEFT":
-            self.pos_x = 40
+            self.pos_x = 24
             self.pos_y = 0
         elif mode == "TOP_RIGHT":
-            self.pos_x = self.screen_width - target_w - 40
+            self.pos_x = max(0, phys_screen_w - phys_target_w - 24)
             self.pos_y = 0
         else:
-            center_x = self.pos_x + (self.expanded_w // 2)
-            self.pos_x = max(0, min(self.screen_width - target_w, center_x - (target_w // 2)))
-            self.pos_y = max(0, min(self.screen_height - target_h, self.pos_y))
+            center_x = self.pos_x + (round(self.expanded_w * scale) // 2)
+            self.pos_x = max(0, min(phys_screen_w - phys_target_w, center_x - (phys_target_w // 2)))
+            self.pos_y = max(0, min(phys_screen_h - phys_target_h, self.pos_y))
 
-        self.is_expanded = False
-        self._is_animating = True
-
-        h_steps = [280, 160, target_h]
-        w_steps = [540, 460, target_w]
-
-        def _step_collapse(idx):
-            if idx >= len(h_steps):
-                self._is_animating = False
-                self.expanded_frame.pack_forget()
-                self.compact_frame.pack(fill="both", expand=True)
-                self.geometry(f"{target_w}x{target_h}+{self.pos_x}+{self.pos_y}")
-                self.update_idletasks()
-                self._apply_native_round_region(phys_target_w, phys_target_h, phys_target_h // 2)
-                self._save_notch_position()
-                return
-
-            cur_w_step = w_steps[idx]
-            cur_h_step = h_steps[idx]
-            step_phys_w = round(cur_w_step * scale)
-            step_phys_h = round(cur_h_step * scale)
-
-            if mode == "TOP_CENTER":
-                step_x = (self.screen_width - cur_w_step) // 2
-            else:
-                step_x = self.pos_x
-
-            self.geometry(f"{cur_w_step}x{cur_h_step}+{step_x}+{self.pos_y}")
-            self._apply_native_round_region(step_phys_w, step_phys_h, round(16 * scale))
-            self.after(14, lambda: _step_collapse(idx + 1))
-
-        _step_collapse(0)
+        self.expanded_frame.pack_forget()
+        self.compact_frame.pack(fill="both", expand=True)
+        self.geometry(f"{target_w}x{target_h}+{self.pos_x}+{self.pos_y}")
+        self.update_idletasks()
+        self._apply_native_round_region(phys_target_w, phys_target_h, phys_target_h // 2)
+        self._save_notch_position()
+        self.lift()
+        self.attributes("-topmost", True)
 
     def toggle_mode(self):
         if self.is_expanded:
@@ -1171,7 +1159,7 @@ class AbhiGlobalTopNotch(ctk.CTk):
         os._exit(0)
 
     # ==========================================================================
-    # 1. COMPACT NOTCH PILL VIEW (320x36 Resting, 460x36 Extended on Hover)
+    # 1. COMPACT NOTCH PILL VIEW (420x38 Solid Resting Hardware Pill)
     # ==========================================================================
 
     def _build_compact_notch_view(self):
@@ -1182,9 +1170,11 @@ class AbhiGlobalTopNotch(ctk.CTk):
         inner = ctk.CTkFrame(cf, fg_color="transparent")
         inner.pack(fill="both", expand=True, padx=14, pady=1)
 
-        # Drag-and-drop & expansion bindings
+        # Drag-and-drop & guaranteed click expansion bindings
         self._bind_drag_and_click(cf, self.expand_notch)
         self._bind_drag_and_click(inner, self.expand_notch)
+        cf.bind("<Button-1>", lambda e: self.expand_notch(), add="+")
+        inner.bind("<Button-1>", lambda e: self.expand_notch(), add="+")
         cf.bind("<Enter>", self._on_compact_hover_enter)
         cf.bind("<Leave>", self._on_compact_hover_leave)
         inner.bind("<Enter>", self._on_compact_hover_enter)
@@ -1194,6 +1184,7 @@ class AbhiGlobalTopNotch(ctk.CTk):
         left_box = ctk.CTkFrame(inner, fg_color="transparent")
         left_box.pack(side="left", fill="y")
         self._bind_drag_and_click(left_box, self.expand_notch)
+        left_box.bind("<Button-1>", lambda e: self.expand_notch(), add="+")
         left_box.bind("<Enter>", self._on_compact_hover_enter)
         left_box.bind("<Leave>", self._on_compact_hover_leave)
 
@@ -1205,6 +1196,7 @@ class AbhiGlobalTopNotch(ctk.CTk):
         )
         self.pill_beacon.pack(side="left", padx=(0, 4))
         self._bind_drag_and_click(self.pill_beacon, self.expand_notch)
+        self.pill_beacon.bind("<Button-1>", lambda e: self.expand_notch(), add="+")
         self.pill_beacon.bind("<Enter>", self._on_compact_hover_enter)
 
         self.pill_bot_icon = ctk.CTkLabel(
@@ -1214,22 +1206,25 @@ class AbhiGlobalTopNotch(ctk.CTk):
         )
         self.pill_bot_icon.pack(side="left", padx=(0, 5))
         self._bind_drag_and_click(self.pill_bot_icon, self.expand_notch)
+        self.pill_bot_icon.bind("<Button-1>", lambda e: self.expand_notch(), add="+")
         self.pill_bot_icon.bind("<Enter>", self._on_compact_hover_enter)
 
         self.pill_clock_lbl = ctk.CTkLabel(
             left_box,
             text=time.strftime("%I:%M %p"),
             font=("Segoe UI", 9, "bold"),
-            text_color=t.get("text_primary", "#f8fafc")
+            text_color=t.get("text_primary", "#f5f7f4")
         )
         self.pill_clock_lbl.pack(side="left", padx=(0, 6))
         self._bind_drag_and_click(self.pill_clock_lbl, self.expand_notch)
+        self.pill_clock_lbl.bind("<Button-1>", lambda e: self.expand_notch(), add="+")
         self.pill_clock_lbl.bind("<Enter>", self._on_compact_hover_enter)
 
         # Center: Live Telemetry & Active Application Status
         self.pill_center_box = ctk.CTkFrame(inner, fg_color="transparent")
         self.pill_center_box.pack(side="left", fill="both", expand=True, padx=4)
         self._bind_drag_and_click(self.pill_center_box, self.expand_notch)
+        self.pill_center_box.bind("<Button-1>", lambda e: self.expand_notch(), add="+")
         self.pill_center_box.bind("<Enter>", self._on_compact_hover_enter)
         self.pill_center_box.bind("<Leave>", self._on_compact_hover_leave)
 
@@ -1244,16 +1239,18 @@ class AbhiGlobalTopNotch(ctk.CTk):
             self.pill_center_box,
             text=init_status,
             font=("Segoe UI", 8),
-            text_color=t.get("text_muted", "#64748b")
+            text_color=t.get("text_muted", "#8fa694")
         )
         self.pill_status_lbl.pack(side="left", fill="x", expand=True, padx=2)
         self._bind_drag_and_click(self.pill_status_lbl, self.expand_notch)
+        self.pill_status_lbl.bind("<Button-1>", lambda e: self.expand_notch(), add="+")
         self.pill_status_lbl.bind("<Enter>", self._on_compact_hover_enter)
 
-        # Right: Real Battery & Clean Subtle Chevron (Zero duplicate text)
+        # Right: Real Battery & Clean Subtle Chevron
         right_box = ctk.CTkFrame(inner, fg_color="transparent")
         right_box.pack(side="right", fill="y")
         self._bind_drag_and_click(right_box, self.expand_notch)
+        right_box.bind("<Button-1>", lambda e: self.expand_notch(), add="+")
         right_box.bind("<Enter>", self._on_compact_hover_enter)
         right_box.bind("<Leave>", self._on_compact_hover_leave)
 
@@ -1267,10 +1264,11 @@ class AbhiGlobalTopNotch(ctk.CTk):
             right_box,
             text=f"⚡ {batt_pct}%",
             font=("Segoe UI", 8, "bold"),
-            text_color=t.get("accent", "#3882f6")
+            text_color=t.get("accent", "#f43c50")
         )
         self.pill_battery_lbl.pack(side="left", padx=(0, 4))
         self._bind_drag_and_click(self.pill_battery_lbl, self.expand_notch)
+        self.pill_battery_lbl.bind("<Button-1>", lambda e: self.expand_notch(), add="+")
         self.pill_battery_lbl.bind("<Enter>", self._on_compact_hover_enter)
 
         self.pill_chevron = ctk.CTkLabel(
@@ -1280,7 +1278,7 @@ class AbhiGlobalTopNotch(ctk.CTk):
             text_color=t.get("text_secondary", "#a6bea2")
         )
         self.pill_chevron.pack(side="left", padx=(0, 2))
-        self._bind_drag_and_click(self.pill_chevron, self.expand_notch)
+        self.pill_chevron.bind("<Button-1>", lambda e: self.expand_notch(), add="+")
         self.pill_chevron.bind("<Enter>", self._on_compact_hover_enter)
 
         # ⟳ Restart Button on Compact Pill
@@ -1316,9 +1314,9 @@ class AbhiGlobalTopNotch(ctk.CTk):
     def _on_compact_hover_enter(self, event=None):
         if not self.is_expanded and not getattr(self, "_is_animating", False):
             t = self.theme
-            self.compact_frame.configure(border_color=t.get("border_glow", "#06b6d4"))
-            self.pill_chevron.configure(text="▾", font=("Segoe UI", 9, "bold"), text_color=t.get("accent", "#3882f6"))
-            act_w = getattr(self, "active_window_title", "Visual Studio Code")
+            self.compact_frame.configure(border_color=t.get("border_glow", "#f43c50"))
+            self.pill_chevron.configure(text="▾", font=("Segoe UI", 9, "bold"), text_color=t.get("accent", "#f43c50"))
+            act_w = getattr(self, "active_window_title", "Windows Desktop")
             short_act = act_w[:16] + "..." if len(act_w) > 16 else act_w
             try:
                 cpu = int(psutil.cpu_percent(interval=None))
@@ -1328,34 +1326,11 @@ class AbhiGlobalTopNotch(ctk.CTk):
                 v_str = "SYSTEM READY"
             self.pill_status_lbl.configure(
                 text=f"• {v_str} • {short_act}",
-                text_color=t.get("text_primary", "#f8fafc")
+                text_color=t.get("text_primary", "#f5f7f4")
             )
-            # Smoothly extend pill width to hover extended size
-            scale = ctk.ScalingTracker.get_window_scaling(self)
-            target_w = getattr(self, "compact_hover_w", 520)
-            phys_w = round(target_w * scale)
-            phys_h = round(self.compact_h * scale)
-            mode = getattr(self, "dock_mode", "TOP_CENTER")
-            if mode == "TOP_CENTER":
-                pos_x = (self.screen_width - target_w) // 2
-            else:
-                pos_x = self.pos_x
-            self.geometry(f"{target_w}x{self.compact_h}+{pos_x}+{self.pos_y}")
-            self._apply_native_round_region(phys_w, phys_h, phys_h // 2)
 
     def _on_compact_hover_leave(self, event=None):
         if not self.is_expanded and not getattr(self, "_is_animating", False):
-            try:
-                x = self.winfo_pointerx()
-                y = self.winfo_pointery()
-                wx = self.winfo_rootx()
-                wy = self.winfo_rooty()
-                ww = self.winfo_width()
-                wh = self.winfo_height()
-                if wx <= x <= wx + ww and wy <= y <= wy + wh:
-                    return
-            except Exception:
-                pass
             t = self.theme
             self.compact_frame.configure(border_color=t["border"])
             self.pill_chevron.configure(text="▾", font=("Segoe UI", 9, "bold"), text_color=t["text_secondary"])
@@ -1365,18 +1340,6 @@ class AbhiGlobalTopNotch(ctk.CTk):
                 self.pill_status_lbl.configure(text=f"• CPU {cpu}% · RAM {ram}%", text_color=t["text_muted"])
             except Exception:
                 self.pill_status_lbl.configure(text="• ABHI OS READY", text_color=t["text_muted"])
-            # Return smoothly to compact resting width
-            scale = ctk.ScalingTracker.get_window_scaling(self)
-            target_w = self.compact_w
-            phys_w = round(target_w * scale)
-            phys_h = round(self.compact_h * scale)
-            mode = getattr(self, "dock_mode", "TOP_CENTER")
-            if mode == "TOP_CENTER":
-                pos_x = (self.screen_width - target_w) // 2
-            else:
-                pos_x = self.pos_x
-            self.geometry(f"{target_w}x{self.compact_h}+{pos_x}+{self.pos_y}")
-            self._apply_native_round_region(phys_w, phys_h, phys_h // 2)
 
     # ==========================================================================
     # 2. EXPANDED NOTCH DECK VIEW (780x420, Ultra Responsive HUD)

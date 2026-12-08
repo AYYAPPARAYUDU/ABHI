@@ -439,6 +439,31 @@ class AbhiNativeLLM:
             **kwargs
         )
 
+    async def chat_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        model: Optional[str] = None,
+        allowed_tools: Optional[List[str]] = None,
+        max_tier: int = 2,
+        options: Optional[Dict[str, Any]] = None,
+        consent_granted: bool = False,
+        task_id: Optional[str] = None,
+        approval_id: Optional[str] = None,
+    ):
+        """Execute full native Model -> Tool -> Model reasoning and execution cycle."""
+        from backend.app.cognitive.gateway.tool_executor import secure_tool_executor
+        target_model = model or self.model_id
+        return await secure_tool_executor.execute_cycle(
+            messages=messages,
+            model=target_model,
+            allowed_tools=allowed_tools,
+            max_tier=max_tier,
+            options=options,
+            consent_granted=consent_granted,
+            task_id=task_id,
+            approval_id=approval_id,
+        )
+
     async def chat_stream(
         self,
         messages: List[Dict[str, Any]],

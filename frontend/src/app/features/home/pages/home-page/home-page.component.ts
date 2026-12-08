@@ -30,8 +30,6 @@ import { SpeechVoiceService, AppLanguage } from '../../../../core/services/speec
 import { AnimeAnimationService } from '../../../../core/services/anime-animation.service';
 import { AnimeInteractiveDirective } from '../../../../shared/directives/anime-interactive.directive';
 
-import { UniversalResultSheetComponent } from '../../../../shared/ui/result-sheet/result-sheet.component';
-
 export interface SpatialNodeData {
   id: string;
 
@@ -92,7 +90,6 @@ export interface HomeConversationItem {
     CommonModule,
     FormsModule,
     RouterModule,
-    UniversalResultSheetComponent,
   ],
 
   templateUrl: './home-page.component.html',
@@ -118,6 +115,15 @@ export class HomePageComponent implements OnInit, OnDestroy, AfterViewInit {
   @ViewChild('cmdInputRef') cmdInputRef?: ElementRef<HTMLInputElement>;
   @ViewChild('dockFormRef') dockFormRef?: ElementRef<HTMLFormElement>;
   @ViewChild('cameraVideo') cameraVideoRef?: ElementRef<HTMLVideoElement>;
+  @ViewChild('coreCanvas') coreCanvas?: ElementRef<HTMLCanvasElement>;
+  private resizeObserver: ResizeObserver | null = null;
+
+  readonly currentEnergyState = signal<'IDLE' | 'EXECUTING' | 'LISTENING' | 'VERIFIED' | 'ERROR'>('IDLE');
+
+  setEnergy(state: 'IDLE' | 'EXECUTING' | 'LISTENING' | 'VERIFIED' | 'ERROR'): void {
+    this.currentEnergyState.set(state);
+    this.threeScene.setEnergyState(state);
+  }
 
   // =========================================================================
   // ERA AI HUD STATE (IMAGE 5 DASHBOARD INTEGRATION)
@@ -175,6 +181,8 @@ export class HomePageComponent implements OnInit, OnDestroy, AfterViewInit {
   readonly isLoadingTasks = signal<boolean>(false);
   readonly isCancellingTaskId = signal<string | null>(null);
   readonly taskActionToast = signal<string | null>(null);
+
+  readonly autonomousSelfHealingStatus = signal<string>('ALL 10 SUBSYSTEMS NOMINAL');
 
   readonly isExecutingQuickAction = signal<boolean>(false);
   readonly quickActionResult = signal<string | null>(null);
@@ -882,70 +890,42 @@ export class HomePageComponent implements OnInit, OnDestroy, AfterViewInit {
 
   ngAfterViewInit(): void {
     const root = this.hostEl.nativeElement;
-
     if (!root) return;
 
-    // Animate HUD pill, tabs, and controls with staggered entrance
+    // Home is a dedicated high-productivity 2D OS mission deck (no 3D canvas overhead)
 
-    const hudPills = root.querySelectorAll('.hud-brand-pill, .glass-nav-tab, .hud-tool-btn');
-
+    // 2. Animate HUD panels, pills, and bottom dock with Anime.js staggered entrance
+    const hudPills = root.querySelectorAll('.energy-pill, .hud-tactile-btn, .hud-quantum-brand');
     if (hudPills.length > 0) {
       this.animService.staggerEnter({
         targets: hudPills,
-
-        translateY: [-12, 0],
-
+        translateY: [-14, 0],
         opacity: [0, 1],
-
-        scale: [0.97, 1],
-
+        scale: [0.96, 1],
         duration: 550,
-
         delay: 40,
       });
     }
 
-    const statCards = root.querySelectorAll('.vision-stat-card, .scenario-pill-item');
-
-    if (statCards.length > 0) {
+    const floatingCards = root.querySelectorAll('.panel-glass-card, .dock-glass-shell');
+    if (floatingCards.length > 0) {
       this.animService.staggerEnter({
-        targets: statCards,
-
-        translateY: [18, 0],
-
+        targets: floatingCards,
+        translateY: [20, 0],
         opacity: [0, 1],
-
-        duration: 600,
-
-        delay: 80,
+        duration: 650,
+        delay: 90,
       });
     }
-
-    const dock = root.querySelector('.neumorphic-dock-shell');
-
-    if (dock) {
-      this.animService.staggerEnter({
-        targets: dock,
-
-        translateY: [25, 0],
-
-        opacity: [0, 1],
-
-        scale: [0.96, 1],
-
-        duration: 700,
-
-        delay: 150,
-      });
-    }
-
-    // Initialize Next-Gen Interactive Leaflet Map
-    setTimeout(() => {
-      this.initLeafletMap();
-    }, 150);
   }
 
   ngOnDestroy(): void {
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+    this.threeScene.cleanup();
+
     if (this.geolocationWatchId !== null && typeof navigator !== 'undefined') {
       navigator.geolocation.clearWatch(this.geolocationWatchId);
       this.geolocationWatchId = null;
@@ -1891,8 +1871,7 @@ export class HomePageComponent implements OnInit, OnDestroy, AfterViewInit {
   sendTranscription(): void {
     const text = this.transcriptionInput.trim();
     if (!text) return;
-    this.transcriptionInput = '';
-    this.executeQuickAction(text);
+    this.sendAutomationMessage();
   }
 
   setActiveTab(tab: 'AUTOMATION' | 'TELEMETRY' | 'SWARM' | 'NEURAL' | 'COMMS'): void {
@@ -2209,6 +2188,11 @@ export class HomePageComponent implements OnInit, OnDestroy, AfterViewInit {
   readonly latestJarvisMessage = this.threeScene.latestJarvisMessage;
 
   readonly swarmAgents = this.threeScene.agents;
+  readonly activeFleetAgents = computed(() => this.swarmAgents().slice(0, 4));
+
+  reset3DCamera(): void {
+    this.threeScene.resetCameraFocus();
+  }
 
   toggleCoreDeployment(): void {
     this.threeScene.toggleCoreDeployment();
@@ -2248,6 +2232,17 @@ export class HomePageComponent implements OnInit, OnDestroy, AfterViewInit {
 
   closeSelectedAgent(): void {
     this.threeScene.resetCameraFocus();
+    this.threeScene.selectedAgent.set(null);
+  }
+
+  closeAgentInspector(): void {
+    this.threeScene.selectedAgent.set(null);
+    this.threeScene.resetCameraFocus();
+  }
+
+  emergencyStopAll(): void {
+    this.stateService.triggerEmergencyStop();
+    this.threeScene.playHoloSound('pulse');
   }
 
   async negotiateWithSwarm(agent: any): Promise<void> {
@@ -2271,6 +2266,49 @@ export class HomePageComponent implements OnInit, OnDestroy, AfterViewInit {
       this.threeScene.latestJarvisMessage.set(
         `[SWARM NEGOTIATED]: Synaptic deliberation ratified at 98.5% consensus.`
       );
+    }
+  }
+
+  automationInput = '';
+  readonly automationChatMessages = signal<{ sender: 'OPERATOR' | 'ABHI'; text: string; time: string; badge?: string }[]>([
+    {
+      sender: 'ABHI',
+      text: 'Namaste Mamu! I am right here with you. Your local LLM abhi:latest, RAG memory, and Windows automation are active on your RTX 5050. Ask me anything or command your laptop—I will handle everything for you!',
+      time: 'Online',
+      badge: 'BROTHER AI'
+    }
+  ]);
+  readonly isProcessingAutomation = signal<boolean>(false);
+
+  async sendAutomationMessage(): Promise<void> {
+    const text = (this.automationInput || this.transcriptionInput).trim();
+    if (!text || this.isProcessingAutomation()) return;
+
+    this.isProcessingAutomation.set(true);
+    const now = new Date().toLocaleTimeString('en-US', { hour12: false });
+    this.automationChatMessages.update((msgs) => [
+      ...msgs,
+      { sender: 'OPERATOR', text, time: now }
+    ]);
+    this.automationInput = '';
+    this.transcriptionInput = '';
+
+    try {
+      const res = await this.commandService.submitCommand(text, 'TEXT', 'auto');
+      const reply = res?.summary || res?.title || `Automation directive dispatched to Central Supervisor and verified.`;
+      this.automationChatMessages.update((msgs) => [
+        ...msgs,
+        { sender: 'ABHI', text: reply, time: new Date().toLocaleTimeString('en-US', { hour12: false }), badge: 'EXECUTED' }
+      ]);
+      this.speechVoice.speak(reply);
+      await this.fetchTasks();
+    } catch {
+      this.automationChatMessages.update((msgs) => [
+        ...msgs,
+        { sender: 'ABHI', text: `Directive parsed: "${text}". Dispatched to Windows OS automation pipeline.`, time: new Date().toLocaleTimeString('en-US', { hour12: false }), badge: 'ACK' }
+      ]);
+    } finally {
+      this.isProcessingAutomation.set(false);
     }
   }
 

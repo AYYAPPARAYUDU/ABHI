@@ -1,10 +1,14 @@
-<!-- Contextual High-Tech Ambient Background (3D Core and 3D Workspace manage their own canvas) -->
-<div class="contextual-page-bg" [ngClass]="pageBackgroundClass()"></div>
+<!-- Contextual High-Tech Ambient Background (Suppressed on 3D Core, Home, and Workspace which manage their own 3D WebGL canvas) -->
+@if (!is3DScenePage()) {
+  <div class="contextual-page-bg" [ngClass]="pageBackgroundClass()"></div>
+}
 
 <!-- Main Shell Container (Sidebar-Free Next-Gen Floating Architecture) -->
 <div class="abhi-app-shell" [class.main-agent-shell]="isMainAgent()">
-  <!-- Global Next-Gen Floating Contextual Action Menu (Android Floating Reference Inspired) -->
-  <app-floating-action-menu></app-floating-action-menu>
+  <!-- Global Next-Gen Floating Contextual Action Menu (Suppressed on Home/Core) -->
+  @if (showFloatingMenu()) {
+    <app-floating-action-menu></app-floating-action-menu>
+  }
 
   <!-- Workspace Container (Flex alongside sidebar with smooth margin/padding adjustments) -->
   <div

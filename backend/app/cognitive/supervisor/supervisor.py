@@ -1,7 +1,10 @@
 """Central Supervisor Agent & Master State Machine."""
 
 import asyncio
+import hashlib
+import json
 import time
+import uuid
 from enum import Enum
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
@@ -46,6 +49,29 @@ class TaskStatusResponse(BaseModel):
     duration_ms: int = 0
 
 
+class ApprovalStatus(str, Enum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    EXPIRED = "EXPIRED"
+    REVOKED = "REVOKED"
+
+
+class SupervisorApprovalRequest(BaseModel):
+    approval_id: str
+    task_id: str
+    tool_name: str
+    arguments: Dict[str, Any] = Field(default_factory=dict)
+    args_hash: str
+    risk_tier: str = "Tier 3"
+    status: ApprovalStatus = ApprovalStatus.PENDING
+    created_at: float = Field(default_factory=time.time)
+    expires_at: float
+    consumed: bool = False
+    decision_by: Optional[str] = None
+    reason: Optional[str] = None
+
+
 class CentralSupervisor:
     """Central Orchestrator coordinating Planning, Agent Dispatching, Verification, and Human Consent."""
 
@@ -55,6 +81,8 @@ class CentralSupervisor:
         self._pause_events: Dict[str, asyncio.Event] = {}
         self._task_handles: Dict[str, asyncio.Task] = {}
         self._task_contexts: Dict[str, Dict[str, Any]] = {}
+        self._pending_approvals: Dict[str, SupervisorApprovalRequest] = {}
+        self._approval_events: Dict[str, asyncio.Event] = {}
         self.is_emergency_locked: bool = False
 
     def _resolve_event_category(self, event_type: str) -> EventCategory:
@@ -160,6 +188,164 @@ class CentralSupervisor:
                 return True
         return False
 
+    def _compute_args_hash(self, arguments: Dict[str, Any]) -> str:
+        """Compute canonical SHA256 hash of tool arguments to prevent tampering or reuse across payloads."""
+        canonical_json = json.dumps(arguments, sort_keys=True, separators=(',', ':'))
+        return hashlib.sha256(canonical_json.encode('utf-8')).hexdigest()
+
+    async def request_tool_approval(
+        self,
+        task_id: str,
+        tool_name: str,
+        arguments: Dict[str, Any],
+        ttl_seconds: float = 120.0,
+        reason: Optional[str] = None
+    ) -> SupervisorApprovalRequest:
+        """Create a cryptographically bound Tier 3 tool approval request in CentralSupervisor."""
+        if self.is_emergency_locked:
+            raise RuntimeError("Cannot request approval: CentralSupervisor is locked in EMERGENCY_STOP state.")
+
+        appr_id = f"appr_{uuid.uuid4().hex[:12]}"
+        now = time.time()
+        args_hash = self._compute_args_hash(arguments)
+
+        req = SupervisorApprovalRequest(
+            approval_id=appr_id,
+            task_id=task_id,
+            tool_name=tool_name,
+            arguments=arguments,
+            args_hash=args_hash,
+            risk_tier="Tier 3",
+            status=ApprovalStatus.PENDING,
+            created_at=now,
+            expires_at=now + ttl_seconds,
+            consumed=False,
+            reason=reason
+        )
+
+        self._pending_approvals[appr_id] = req
+        self._approval_events[appr_id] = asyncio.Event()
+
+        await self._emit_telemetry(task_id, "APPROVAL_REQUESTED", {
+            "approval_id": appr_id,
+            "tool_name": tool_name,
+            "args_hash": args_hash,
+            "expires_at": req.expires_at,
+            "reason": reason
+        })
+        return req
+
+    async def decide_tool_approval(
+        self,
+        approval_id: str,
+        approved: bool,
+        task_id: Optional[str] = None,
+        decision_by: str = "operator"
+    ) -> bool:
+        """Operator explicitly approves or rejects a pending Tier 3 tool request."""
+        if self.is_emergency_locked:
+            logger.warning("decide_tool_approval rejected: CentralSupervisor is emergency locked.")
+            return False
+
+        req = self._pending_approvals.get(approval_id)
+        if not req:
+            logger.warning(f"decide_tool_approval failed: approval_id '{approval_id}' not found.")
+            return False
+
+        if task_id and req.task_id != task_id:
+            logger.warning(f"decide_tool_approval failed: task_id mismatch for approval_id '{approval_id}'.")
+            return False
+
+        if req.status != ApprovalStatus.PENDING:
+            logger.warning(f"decide_tool_approval failed: approval '{approval_id}' is already {req.status}.")
+            return False
+
+        # Security Guardrail: Prevent agent self-approval
+        # Only human operator or authorized supervisory identities can approve Tier 3
+        if decision_by != "operator" and (decision_by == req.task_id or decision_by.startswith("agent_")):
+            logger.critical(f"decide_tool_approval BLOCKED: Agent '{decision_by}' attempted self-approval of Tier 3 tool '{req.tool_name}'.")
+            return False
+
+        if time.time() > req.expires_at:
+            req.status = ApprovalStatus.EXPIRED
+            logger.warning(f"decide_tool_approval failed: approval '{approval_id}' has expired.")
+            evt = self._approval_events.get(approval_id)
+            if evt:
+                evt.set()
+            return False
+
+        req.decision_by = decision_by
+        if approved:
+            req.status = ApprovalStatus.APPROVED
+            logger.info(f"Tier 3 approval GRANTED for '{req.tool_name}' [id={approval_id}] by {decision_by}")
+            await self._emit_telemetry(req.task_id, "APPROVAL_GRANTED", {
+                "approval_id": approval_id,
+                "tool_name": req.tool_name,
+                "decision_by": decision_by
+            })
+        else:
+            req.status = ApprovalStatus.REJECTED
+            logger.warning(f"Tier 3 approval REJECTED for '{req.tool_name}' [id={approval_id}] by {decision_by}")
+            await self._emit_telemetry(req.task_id, "APPROVAL_REJECTED", {
+                "approval_id": approval_id,
+                "tool_name": req.tool_name,
+                "decision_by": decision_by
+            })
+
+        evt = self._approval_events.get(approval_id)
+        if evt:
+            evt.set()
+        return True
+
+    def consume_approval(
+        self,
+        approval_id: str,
+        task_id: str,
+        tool_name: str,
+        arguments: Dict[str, Any]
+    ) -> Tuple[bool, str]:
+        """Atomically verify and consume a Tier 3 approval token at execution time."""
+        if self.is_emergency_locked:
+            return False, "Execution denied: CentralSupervisor is locked in EMERGENCY_STOP state."
+
+        req = self._pending_approvals.get(approval_id)
+        if not req:
+            return False, f"Execution denied: Approval token '{approval_id}' not found."
+
+        if req.status == ApprovalStatus.REVOKED:
+            return False, f"Execution denied: Approval token '{approval_id}' was revoked by emergency stop."
+
+        if req.status == ApprovalStatus.REJECTED:
+            return False, f"Execution denied: Approval token '{approval_id}' was rejected by operator."
+
+        if req.status == ApprovalStatus.EXPIRED or time.time() > req.expires_at:
+            req.status = ApprovalStatus.EXPIRED
+            return False, f"Execution denied: Approval token '{approval_id}' has expired."
+
+        if req.status != ApprovalStatus.APPROVED:
+            return False, f"Execution denied: Approval token '{approval_id}' is in state {req.status}."
+
+        if req.consumed:
+            return False, f"Execution denied: Approval token '{approval_id}' has already been consumed (replay prevention)."
+
+        if req.task_id != task_id:
+            return False, f"Execution denied: Approval token task mismatch (bound to '{req.task_id}', requested by '{task_id}')."
+
+        if req.tool_name != tool_name:
+            return False, f"Execution denied: Approval token tool mismatch (bound to '{req.tool_name}', requested for '{tool_name}')."
+
+        incoming_hash = self._compute_args_hash(arguments)
+        if req.args_hash != incoming_hash:
+            return False, "Execution denied: Tool arguments modified after approval was granted (hash mismatch)."
+
+        # Atomically consume the token
+        req.consumed = True
+        return True, "Approval token verified and consumed."
+
+    def get_approval_request(self, approval_id: str) -> Optional[SupervisorApprovalRequest]:
+        """Retrieve approval request record by ID."""
+        return self._pending_approvals.get(approval_id)
+
     async def pause_task(self, task_id: str, reason: str = "User manual input contention") -> bool:
         """Pause active task due to human manual input or interference."""
         status_obj = self._active_tasks.get(task_id)
@@ -197,6 +383,50 @@ class CentralSupervisor:
         await self._emit_telemetry(task_id, "TASK_RESUMED", {})
         return True
 
+    async def resume_persisted_task(self, task_id: str) -> Optional[TaskStatusResponse]:
+        """Safely resume an interrupted task from persisted SQLite state."""
+        if self.is_emergency_locked:
+            logger.warning(f"resume_persisted_task rejected: CentralSupervisor is emergency locked.")
+            return None
+
+        rec = await memory_repo.get_task(task_id)
+        if not rec or not rec.dag_data:
+            logger.warning(f"resume_persisted_task: no persisted DAG found for task '{task_id}'.")
+            return None
+
+        dag = TaskDAG(**rec.dag_data)
+
+        # Check outcome uncertainty
+        uncertain_nodes = [n for n in dag.nodes.values() if getattr(n, "is_outcome_uncertain", False)]
+        if uncertain_nodes:
+            logger.warning(f"resume_persisted_task: task '{task_id}' has OUTCOME_UNCERTAIN node '{uncertain_nodes[0].node_id}'. Manual reconciliation required.")
+            status_obj = TaskStatusResponse(
+                task_id=task_id,
+                goal=rec.goal,
+                state=SupervisorState.PAUSED_USER_INTERFERENCE,
+                dag=dag,
+                error_message=f"Task paused: Node '{uncertain_nodes[0].node_id}' outcome is uncertain. Operator review required."
+            )
+            self._active_tasks[task_id] = status_obj
+            return status_obj
+
+        status_obj = TaskStatusResponse(
+            task_id=task_id,
+            goal=rec.goal,
+            state=SupervisorState.DISPATCHING,
+            dag=dag,
+            created_at_ts=int(rec.created_at.timestamp() * 1000) if rec.created_at else int(time.time() * 1000)
+        )
+        self._active_tasks[task_id] = status_obj
+        self._pause_events[task_id] = asyncio.Event()
+        self._pause_events[task_id].set()
+        worker_lifecycle_manager.create_cancellation_token(task_id)
+
+        handle = asyncio.create_task(self._orchestrate_task(task_id, rec.goal))
+        self._task_handles[task_id] = handle
+        logger.info(f"CentralSupervisor: Resumed persisted task '{task_id}' ({len(dag.nodes)} nodes)")
+        return status_obj
+
     async def emergency_stop(self, task_id: Optional[str] = None) -> bool:
         """High-priority Emergency Stop immediately halting active automation and engaging lockout."""
         self.is_emergency_locked = True
@@ -213,6 +443,13 @@ class CentralSupervisor:
             worker_lifecycle_manager.emergency_stop_all(reason="EMERGENCY_STOP: Operator Override")
         except Exception as ex_w:
             logger.debug(f"Worker lifecycle emergency stop notice: {ex_w}")
+
+        # Revoke all pending or approved Tier 3 tool approval tokens immediately
+        for req in self._pending_approvals.values():
+            if req.status in [ApprovalStatus.PENDING, ApprovalStatus.APPROVED]:
+                req.status = ApprovalStatus.REVOKED
+        for evt in self._approval_events.values():
+            evt.set()
 
         target_tasks = [self._active_tasks[task_id]] if task_id and task_id in self._active_tasks else list(self._active_tasks.values())
         if not target_tasks:
@@ -334,6 +571,43 @@ class CentralSupervisor:
             if spec:
                 syndrome = spec.q_register.apply_stabilizer_error_correction()
                 logger.info(f"Quantum stabilizer repaired syndrome {syndrome} for agent '{node.agent_id}'")
+
+            # Phase B Self-Healing Recovery Integration
+            err_text = str(ver_result.difference_detected or exec_result.error_message or "").lower()
+            try:
+                from backend.app.cognitive.self_healing.engine import self_healing_engine
+                from backend.app.cognitive.self_healing.models import SubsystemType
+                fault_subsystem = None
+                if any(w in err_text for w in ["database", "sqlite", "locked", "busy"]):
+                    fault_subsystem = SubsystemType.DATABASE_SQLITE
+                elif any(w in err_text for w in ["ollama", "connection", "daemon", "llm", "11434"]):
+                    fault_subsystem = SubsystemType.OLLAMA_DAEMON
+                elif any(w in err_text for w in ["mcp", "tool", "unbound", "handler"]):
+                    fault_subsystem = SubsystemType.MCP_REGISTRY
+                elif any(w in err_text for w in ["vram", "cuda", "memory", "out of memory"]):
+                    fault_subsystem = SubsystemType.HARDWARE_RESOURCES
+
+                if fault_subsystem:
+                    logger.info(f"CentralSupervisor: triggering Phase B self-healing for '{fault_subsystem}' (node '{node.node_id}')")
+                    await self_healing_engine.handle_subsystem_fault(
+                        subsystem=fault_subsystem,
+                        error_message=err_text
+                    )
+            except Exception as sh_ex:
+                logger.debug(f"CentralSupervisor self-healing trigger notice: {sh_ex}")
+
+            # Check outcome uncertainty for mutating tasks
+            if any(w in node.action for w in ["write", "delete", "send", "launch", "execute_code"]) and "timeout" in err_text:
+                node.is_outcome_uncertain = True
+                dag.update_node_status(
+                    node_id=node.node_id,
+                    status=NodeStatus.FAILED,
+                    error_message=f"OUTCOME_UNCERTAIN: {ver_result.difference_detected}"
+                )
+                status_obj.state = SupervisorState.PAUSED_USER_INTERFERENCE
+                status_obj.error_message = f"Node '{node.node_id}' outcome is uncertain. Task paused for operator reconciliation."
+                await memory_repo.update_task_state(task_id=task_id, state="PAUSED_USER_INTERFERENCE", error_message=status_obj.error_message)
+                return False
 
             node.retry_count += 1
             if node.retry_count <= node.max_retries and ver_result.retryable:

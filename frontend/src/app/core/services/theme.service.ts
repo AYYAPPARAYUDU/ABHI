@@ -23,19 +23,50 @@ export interface AbhiThemeColors {
 export interface AbhiTheme {
   id: string;
   label: string;
-  category?: 'MODERN' | 'DARK' | 'WARM' | 'CYBER' | 'PRO';
+  category?: 'MODERN' | 'DARK' | 'WARM' | 'CYBER' | 'PRO' | 'AESTHETIC';
   isCustom?: boolean;
   colors: AbhiThemeColors;
 }
 
 /**
- * 1. THEME A — AURORA OBSIDIAN (Default Pro Sovereign Palette)
+ * 0. THEME MASTER — CRIMSON SERENITY (Artwork Master Palette: Japanese Ukiyo-e Celadon Sage & Red Sun Sakura)
+ * Deep celadon sage lake backgrounds, vibrant crimson scarlet accents, warm bamboo parchment text,
+ * weathered teak and misty water reflections directly matching the official wallpaper.
+ */
+export const CRIMSON_SERENITY_THEME: AbhiTheme = {
+  id: 'crimson-serenity',
+  label: 'Crimson Serenity (Artwork Default)',
+  category: 'AESTHETIC',
+  isCustom: false,
+  colors: {
+    background: '#17221d',
+    backgroundSecondary: '#1c2822',
+    surfaceRaised: '#223028',
+    surfaceInset: '#121b17',
+    textPrimary: '#f5f7f4',
+    textSecondary: '#a6bea2',
+    textMuted: '#768e80',
+    accentPrimary: '#f43c50',
+    accentSecondary: '#8fa694',
+    coreGlow: '#f43c50',
+    networkLine: '#f65b6d',
+    active: '#f43c50',
+    border: 'rgba(143, 166, 148, 0.25)',
+    borderActive: 'rgba(244, 60, 80, 0.55)',
+    success: '#34d399',
+    warning: '#e5a855',
+    error: '#f43c50'
+  }
+};
+
+/**
+ * 1. THEME A — AURORA OBSIDIAN (Pro Sovereign Palette)
  * Deep navy and graphite backgrounds, electric cyan and teal primary accents,
  * violet intelligence accents, emerald success states, warm amber warnings.
  */
 export const AURORA_OBSIDIAN_THEME: AbhiTheme = {
   id: 'aurora-obsidian',
-  label: 'Aurora Obsidian (Default)',
+  label: 'Aurora Obsidian',
   category: 'DARK',
   isCustom: false,
   colors: {
@@ -347,6 +378,7 @@ export class ThemeService {
    * followed by additional specialized architectural palettes.
    */
   readonly availablePresets: readonly AbhiTheme[] = [
+    CRIMSON_SERENITY_THEME,
     AURORA_OBSIDIAN_THEME,
     MIDNIGHT_INDIGO_THEME,
     GRAPHITE_EMERALD_THEME,
@@ -359,6 +391,10 @@ export class ThemeService {
 
   // DSA O(1) Hash Map with legacy ID aliasing
   private readonly presetMap = new Map<string, AbhiTheme>([
+    [CRIMSON_SERENITY_THEME.id, CRIMSON_SERENITY_THEME],
+    ['crimson-serenity', CRIMSON_SERENITY_THEME],
+    ['artwork-default', CRIMSON_SERENITY_THEME],
+    ['default', CRIMSON_SERENITY_THEME],
     [AURORA_OBSIDIAN_THEME.id, AURORA_OBSIDIAN_THEME],
     ['obsidian-dark', AURORA_OBSIDIAN_THEME],
     ['obsidian-cyan', AURORA_OBSIDIAN_THEME],
@@ -378,7 +414,7 @@ export class ThemeService {
     [OMBRIA_SLATE_THEME.id, OMBRIA_SLATE_THEME]
   ]);
 
-  readonly currentTheme = signal<AbhiTheme>(AURORA_OBSIDIAN_THEME);
+  readonly currentTheme = signal<AbhiTheme>(CRIMSON_SERENITY_THEME);
   readonly previewTheme = signal<AbhiTheme | null>(null);
 
   // Advanced Visual Studio Controls
@@ -426,23 +462,20 @@ export class ThemeService {
       const savedLegacy = localStorage.getItem(this.STORAGE_KEY);
       const saved = savedActive || savedLegacy;
 
-      if (saved) {
-        if (this.presetMap.has(saved)) {
-          this.currentTheme.set(this.presetMap.get(saved)!);
-        } else {
-          try {
-            const parsed = JSON.parse(saved);
-            if (parsed.id && this.presetMap.has(parsed.id)) {
-              this.currentTheme.set(this.presetMap.get(parsed.id)!);
-            } else if (parsed.colors) {
-              this.currentTheme.set(parsed);
-            }
-          } catch {
-            if (this.presetMap.has(saved)) {
-              this.currentTheme.set(this.presetMap.get(saved)!);
-            }
-          }
-        }
+      // Master Rule: Crimson Serenity (Artwork Default) is the absolute default sovereign theme.
+      // Purge any legacy light or slate-dark tokens that conflict with the Ukiyo-e aesthetic.
+      if (saved && (saved === 'crimson-serenity' || saved === 'artwork-default' || saved === 'default')) {
+        this.currentTheme.set(CRIMSON_SERENITY_THEME);
+      } else if (
+        saved &&
+        this.presetMap.has(saved) &&
+        !['obsidian-dark', 'aurora-obsidian', 'porcelain-light', 'modern-light', 'quantum-white', 'sapphire-saas', 'default'].includes(saved)
+      ) {
+        this.currentTheme.set(this.presetMap.get(saved)!);
+      } else {
+        this.currentTheme.set(CRIMSON_SERENITY_THEME);
+        localStorage.setItem(this.ACTIVE_THEME_STORAGE_KEY, CRIMSON_SERENITY_THEME.id);
+        localStorage.setItem(this.STORAGE_KEY, CRIMSON_SERENITY_THEME.id);
       }
 
       const savedGlow = localStorage.getItem(this.GLOW_STORAGE_KEY) as any;
@@ -460,7 +493,7 @@ export class ThemeService {
         this.densityMode.set(savedDensity);
       }
     } catch {
-      this.currentTheme.set(OBSIDIAN_DARK_THEME);
+      this.currentTheme.set(CRIMSON_SERENITY_THEME);
     }
   }
 
@@ -480,13 +513,16 @@ export class ThemeService {
    * 'warm' -> Warm Neutral / Fintech
    * 'amethyst' / 'cyber' -> Midnight Amethyst
    */
-  setMode(mode: 'light' | 'dark' | 'warm' | 'amethyst' | 'cyber'): void {
+  setMode(mode: 'crimson' | 'light' | 'dark' | 'warm' | 'amethyst' | 'cyber'): void {
     switch (mode) {
+      case 'crimson':
+        this.setPreset('crimson-serenity');
+        break;
       case 'light':
         this.setPreset('modern-light');
         break;
       case 'dark':
-        this.setPreset('obsidian-dark');
+        this.setPreset('aurora-obsidian');
         break;
       case 'warm':
         this.setPreset('warm-neutral');
@@ -495,7 +531,7 @@ export class ThemeService {
         this.setPreset('midnight-amethyst');
         break;
       case 'cyber':
-        this.setPreset('midnight-amethyst');
+        this.setPreset('cyber-neon');
         break;
     }
   }
@@ -571,7 +607,7 @@ export class ThemeService {
   }
 
   resetToDefault(): void {
-    this.currentTheme.set(OBSIDIAN_DARK_THEME);
+    this.currentTheme.set(CRIMSON_SERENITY_THEME);
     this.glowMode.set('SOFT');
     this.contrastMode.set('NORMAL');
     this.densityMode.set('BALANCED');
@@ -733,9 +769,9 @@ export class ThemeService {
           --abhi-warning: ${c.warning};
           --abhi-danger: ${c.error};
           --abhi-density-padding: ${densityPadding};
-          --abhi-surface-glass: ${isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(17, 24, 39, 0.88)'};
+          --abhi-surface-glass: ${isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(34, 48, 40, 0.88)'};
           --abhi-surface-card: ${c.surfaceRaised};
-          --abhi-bg-surface-glass: ${isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(17, 24, 39, 0.88)'};
+          --abhi-bg-surface-glass: ${isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(34, 48, 40, 0.88)'};
           --abhi-bg-surface-card: ${c.surfaceRaised};
           --abhi-text-heading: ${c.textPrimary};
           --abhi-card-bg: ${c.surfaceRaised};

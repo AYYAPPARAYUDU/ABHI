@@ -69,7 +69,16 @@ class CommandPreviewResponse(BaseModel):
 @router.post("/transcribe", response_model=TranscriptionResult)
 async def transcribe_audio(request: TranscribeRequest) -> TranscriptionResult:
     """Transcribe audio stream/buffer into text."""
-    audio_bytes = request.audio_base64.encode("utf-8") if request.audio_base64 else None
+    import base64
+    audio_bytes = None
+    if request.audio_base64:
+        try:
+            b64_str = request.audio_base64
+            if "," in b64_str:
+                b64_str = b64_str.split(",", 1)[1]
+            audio_bytes = base64.b64decode(b64_str)
+        except Exception:
+            audio_bytes = request.audio_base64.encode("utf-8")
     return await speech_to_text.transcribe(audio_bytes, language=request.language)
 
 
@@ -80,18 +89,27 @@ async def synthesize_speech(request: SynthesizeRequest) -> SpeechSynthesisResult
 
 
 @router.get("/tts/stream")
-async def stream_speech(text: str, voice: str = "default_neutral", rate: float = 1.0):
-    """Stream authentic, realistic human neural audio (MP3), yielding chunks as they are generated with instant start."""
+async def stream_speech(text: str, voice: str = "abhi", rate: float = 1.0):
+    """Stream authentic, realistic human neural audio (Kokoro WAV / Edge MP3), yielding chunks with instant start."""
     clean_text = text.strip()
     if not clean_text:
         return Response(status_code=204)
 
-    return StreamingResponse(
-        text_to_speech.stream_chunks(clean_text, voice=voice, rate=rate),
-        media_type="audio/mpeg",
+    # Synthesize ultra-realistic human audio via Kokoro-82M / Edge fallback
+    res = await text_to_speech.synthesize(clean_text, voice=voice, rate=rate)
+    if not res.audio_bytes:
+        return Response(status_code=204)
+
+    media_type = "audio/wav" if res.audio_format == "wav" else "audio/mpeg"
+    filename = f"speech.{res.audio_format}"
+
+    return Response(
+        content=res.audio_bytes,
+        media_type=media_type,
         headers={
             "Cache-Control": "public, max-age=86400",
-            "Content-Disposition": "inline; filename=speech.mp3"
+            "Content-Disposition": f"inline; filename={filename}",
+            "X-Voice-Engine": res.engine_used,
         }
     )
 

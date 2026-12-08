@@ -63,3 +63,8 @@ Desktop.ini
 # n8n execution cache
 backend/app/business/n8n_workflows/.execution_cache.json
 *.execution_cache.json
+
+# Local Neural Models & Verification Screenshots (large binaries)
+project_data/models/kokoro/
+project_data/models/whisper/
+screenshots/

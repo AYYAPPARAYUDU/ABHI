@@ -20,27 +20,47 @@ class SafePatcher:
         self.backup_dir.mkdir(parents=True, exist_ok=True)
 
     def validate_patch_safety(self, patch: CodePatch, risk_tier: RepairRiskTier) -> Tuple[bool, Optional[str]]:
-        """Verify that patch does not violate security constraints or modify protected files."""
-        # 1. Check file path is relative and within project root
+        """Verify that patch does not violate security constraints, path allowlists, or size limits."""
+        # 1. Reject path traversal
+        norm_path = patch.target_file.replace("\\", "/").strip()
+        if ".." in norm_path or norm_path.startswith("/"):
+            return False, "Path traversal sequence detected in target file."
+
+        # 2. Check if file is in the protected security boundary
+        if sanitizer.is_protected_path(patch.target_file):
+            return False, f"Target file '{patch.target_file}' is in the PROTECTED security boundary and cannot be modified."
+
+        # 3. Strict Allowlist Verification
+        if not sanitizer.is_allowed_patch_path(norm_path):
+            return False, f"Target file '{patch.target_file}' is not in the ALLOWED patch directories allowlist."
+
+        # 4. Check file is relative and within project root
         target = Path(self.project_root / patch.target_file).resolve()
         try:
             target.relative_to(self.project_root)
         except ValueError:
             return False, "Target file lies outside project repository root."
 
-        # 2. Check if file is protected
-        if sanitizer.is_protected_path(patch.target_file):
-            return False, f"Target file '{patch.target_file}' is in the PROTECTED security boundary and cannot be modified."
-
-        # 3. Check if risk tier is PROTECTED
+        # 5. Check if risk tier is PROTECTED
         if risk_tier == RepairRiskTier.PROTECTED:
             return False, "Autonomous modifications to PROTECTED tier subsystems are strictly forbidden."
 
-        # 4. Check if target file exists
+        # 6. Reject dangerous binary or shell script extensions
+        disallowed_exts = [".exe", ".bat", ".cmd", ".ps1", ".vbs", ".sh", ".dll", ".so", ".bin"]
+        if any(norm_path.lower().endswith(ext) for ext in disallowed_exts):
+            return False, f"Target file extension is not permitted for code patching."
+
+        # 7. Diff Scope & Size Bounds Check (Prevents mass code wipes or unauthorized injections)
+        if len(patch.replacement_snippet) > 4096:
+            return False, "Patch replacement snippet exceeds maximum safe size (4096 bytes)."
+        if patch.replacement_snippet.count("\n") > 50:
+            return False, "Patch replacement snippet exceeds maximum allowable lines (50 lines)."
+
+        # 8. Check if target file exists
         if not target.exists():
             return False, f"Target file '{patch.target_file}' does not exist."
 
-        # 5. Check original snippet exists in file
+        # 9. Check original snippet exists in file
         content = target.read_text(encoding="utf-8", errors="replace")
         if patch.original_snippet not in content:
             return False, f"Original snippet not found in '{patch.target_file}'."

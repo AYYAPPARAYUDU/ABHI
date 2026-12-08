@@ -1087,21 +1087,46 @@ class AgentGateway:
 
         messages.append({"role": "user", "content": clean_text})
 
+        executed_tools_meta = []
         try:
-            llm_resp = await self._llm.chat(
+            # Native model-tool-model autonomous execution with task binding
+            req_appr_id = getattr(request, "approval_id", None) if hasattr(request, "approval_id") else None
+            tool_cycle = await self._llm.chat_with_tools(
                 messages=messages,
-                options={"temperature": 0.45, "top_p": 0.95}
+                options={"temperature": 0.35, "top_p": 0.9},
+                task_id=cmd_id,
+                approval_id=req_appr_id
             )
-            answer_text = llm_resp.response.strip()
+            answer_text = tool_cycle.final_response.strip()
+            if tool_cycle.tool_records:
+                for tr in tool_cycle.tool_records:
+                    executed_tools_meta.append({
+                        "tool": tr.tool_name,
+                        "success": tr.success,
+                        "duration_ms": tr.execution_duration_ms,
+                        "risk_tier": tr.risk_tier,
+                        "state": tr.state.value if hasattr(tr, "state") and hasattr(tr.state, "value") else str(getattr(tr, "state", "COMPLETED")),
+                        "outcome_uncertain": getattr(tr, "outcome_uncertain", False),
+                        "approval_id": getattr(tr, "approval_id", None),
+                    })
             if not answer_text:
                 answer_text = f"Greetings Mamu. I am ABHI, your sovereign neural core, online and ready at {time_str}. How may I assist you?"
         except Exception as e:
-            logger.error(f"Error querying local LLM: {str(e)}")
-            from backend.app.services.llm.standalone_engine import abhi_standalone_engine
-            answer_text = abhi_standalone_engine._generate_conversational_response(
-                prompt=clean_text,
-                system=system_prompt
-            )
+            logger.error(f"Error in LLM tool execution cycle: {str(e)}")
+            try:
+                llm_resp = await self._llm.chat(
+                    messages=messages,
+                    options={"temperature": 0.45, "top_p": 0.95}
+                )
+                answer_text = llm_resp.response.strip()
+                if not answer_text:
+                    answer_text = f"Greetings Mamu. I am ABHI, your sovereign neural core, online and ready at {time_str}. How may I assist you?"
+            except Exception:
+                from backend.app.services.llm.standalone_engine import abhi_standalone_engine
+                answer_text = abhi_standalone_engine._generate_conversational_response(
+                    prompt=clean_text,
+                    system=system_prompt
+                )
 
         # Strip emojis from response to ensure clean text-to-speech and console output
         try:
@@ -1119,20 +1144,22 @@ class AgentGateway:
         if not title:
             title = "ABHI Intelligence"
 
+        res_type = "TOOL_RESULT" if executed_tools_meta else "TEXT_RESULT"
         res_ref = ResultReference(
             result_id=f"res_{uuid.uuid4().hex[:8]}",
-            type="TEXT_RESULT",
+            type=res_type,
             summary=answer_text[:200] + ("..." if len(answer_text) > 200 else ""),
         )
 
         result_payload = {
-            "result_type": "TEXT_RESULT",
+            "result_type": res_type,
             "title": title,
             "summary": answer_text,
             "data": {
                 "answer": answer_text,
                 "model": self._llm.model_id,
                 "query": clean_text,
+                "executed_tools": executed_tools_meta,
             },
         }
 

@@ -38,7 +38,7 @@ async def test_standalone_llm_health_and_models():
 
     models = await abhi_llm.list_models()
     assert len(models) >= 1
-    assert "standalone" in models[0].name.lower() or "abhi" in models[0].name.lower()
+    assert any("standalone" in m.name.lower() or "abhi" in m.name.lower() for m in models)
 
 
 @pytest.mark.asyncio

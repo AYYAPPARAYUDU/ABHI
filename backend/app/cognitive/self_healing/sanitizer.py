@@ -19,9 +19,21 @@ PROTECTED_PATHS = [
     "id_ed25519",
     ".git",
     "system.db",
+    "self_healing.db",
     "backend/app/core/security",
     "backend/app/core/auth",
+    "backend/app/cognitive/supervisor",
     "backend/app/cognitive/self_healing/models.py",
+    "backend/app/cognitive/self_healing/persistence.py",
+    "backend/app/cognitive/self_healing/recovery.py",
+    "backend/app/cognitive/self_healing/engine.py",
+]
+
+# Strict allowlist of directories where autonomous code patching is permitted
+ALLOWED_PATCH_DIRECTORIES = [
+    "project_data/sandbox_test",
+    "project_data/repairs",
+    "backend/app/temporary",
 ]
 
 
@@ -64,6 +76,19 @@ class Sanitizer:
             if p.lower() in normalized:
                 return True
         return False
+
+    @staticmethod
+    def is_allowed_patch_path(path: str) -> bool:
+        """Check if a file path is strictly within the allowed patch directories."""
+        normalized = path.replace("\\", "/").strip().lower()
+        # Reject path traversal
+        if ".." in normalized or normalized.startswith("/"):
+            return False
+        # Reject protected files
+        if Sanitizer.is_protected_path(normalized):
+            return False
+        # Must match at least one allowed directory prefix
+        return any(normalized.startswith(d.lower()) for d in ALLOWED_PATCH_DIRECTORIES)
 
 
 sanitizer = Sanitizer()

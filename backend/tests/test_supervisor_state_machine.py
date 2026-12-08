@@ -10,6 +10,7 @@ from backend.app.services.memory.database import init_db
 @pytest.mark.asyncio
 async def test_supervisor_goal_submission_and_completion():
     await init_db()
+    central_supervisor.emergency_reset()
     status_obj = await central_supervisor.submit_goal(goal="search local documentation for architecture")
     assert status_obj.task_id is not None
 
@@ -28,6 +29,7 @@ async def test_supervisor_goal_submission_and_completion():
 @pytest.mark.asyncio
 async def test_supervisor_emergency_stop():
     await init_db()
+    central_supervisor.emergency_reset()
     status_obj = await central_supervisor.submit_goal(goal="long running task to cancel")
     # Cancel task immediately
     cancelled = await central_supervisor.cancel_task(status_obj.task_id)

@@ -29,6 +29,11 @@ class DAGNode(BaseModel):
     result_data: Optional[Dict[str, Any]] = None
     error_message: Optional[str] = None
     execution_duration_ms: int = 0
+    condition: Optional[str] = Field(default=None, description="Optional condition expression, e.g. 'upstream_success', 'has_results', or 'ctx.key == val'")
+    condition_target: Optional[str] = Field(default=None, description="Target node_id or context key for condition evaluation")
+    skipped_reason: Optional[str] = Field(default=None, description="Reason if node was skipped")
+    assigned_model: Optional[str] = Field(default=None, description="Target model name, e.g. 'abhi:latest'")
+    is_outcome_uncertain: bool = Field(default=False, description="Flag for non-idempotent mutating actions with uncertain outcome")
 
 
 class TaskDAG(BaseModel):
@@ -51,16 +56,83 @@ class TaskDAG(BaseModel):
         """Return True if any node failed and exceeded retry budget."""
         return any(node.status == NodeStatus.FAILED for node in self.nodes.values())
 
-    def get_runnable_nodes(self) -> List[DAGNode]:
-        """Return all nodes whose dependencies have successfully completed."""
+    def evaluate_condition(self, node: DAGNode, context: Optional[Dict[str, Any]] = None) -> bool:
+        """Evaluate conditional execution branch for a DAG node."""
+        if not node.condition:
+            return True
+
+        cond = node.condition.strip()
+        ctx = context or {}
+
+        # 1. Preset condition shorthands
+        if cond == "upstream_success":
+            for dep_id in node.dependencies:
+                dep_node = self.nodes.get(dep_id)
+                if not dep_node or dep_node.status != NodeStatus.COMPLETED:
+                    return False
+            return True
+
+        if cond == "has_results":
+            target_id = node.condition_target or (node.dependencies[0] if node.dependencies else None)
+            if target_id and target_id in self.nodes:
+                target_node = self.nodes[target_id]
+                res = target_node.result_data or {}
+                return bool(res and any(res.values()))
+            return False
+
+        if cond == "has_error":
+            target_id = node.condition_target or (node.dependencies[0] if node.dependencies else None)
+            if target_id and target_id in self.nodes:
+                return bool(self.nodes[target_id].error_message)
+            return False
+
+        # 2. Key-value or boolean context evaluation
+        if cond in ctx:
+            return bool(ctx[cond])
+
+        # 3. Simple equality check (e.g. 'status == success' or 'action == write')
+        if "==" in cond:
+            left, right = [p.strip() for p in cond.split("==", 1)]
+            val = ctx.get(left)
+            return str(val).lower() == right.lower().strip("\"'")
+
+        if "!=" in cond:
+            left, right = [p.strip() for p in cond.split("!=", 1)]
+            val = ctx.get(left)
+            return str(val).lower() != right.lower().strip("\"'")
+
+        return True
+
+    def get_runnable_nodes(self, context: Optional[Dict[str, Any]] = None) -> List[DAGNode]:
+        """Return all nodes whose dependencies have completed and conditions are satisfied."""
+        changed = True
+        while changed:
+            changed = False
+            for node in self.nodes.values():
+                if node.status != NodeStatus.PENDING:
+                    continue
+
+                # Check if all prerequisite dependencies are in COMPLETED or SKIPPED
+                deps_met = all(
+                    self.nodes[dep_id].status in [NodeStatus.COMPLETED, NodeStatus.SKIPPED]
+                    for dep_id in node.dependencies
+                    if dep_id in self.nodes
+                )
+                if deps_met:
+                    # Evaluate conditional branch
+                    if not self.evaluate_condition(node, context):
+                        node.status = NodeStatus.SKIPPED
+                        node.skipped_reason = f"Condition '{node.condition}' evaluated to False"
+                        changed = True  # Re-evaluate as skipping this node might unblock dependents
+
+        # Return all pending nodes whose dependencies are satisfied
         runnable = []
         for node in self.nodes.values():
             if node.status != NodeStatus.PENDING:
                 continue
 
-            # Check if all prerequisite dependencies are COMPLETED
             deps_met = all(
-                self.nodes[dep_id].status == NodeStatus.COMPLETED
+                self.nodes[dep_id].status in [NodeStatus.COMPLETED, NodeStatus.SKIPPED]
                 for dep_id in node.dependencies
                 if dep_id in self.nodes
             )

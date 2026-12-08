@@ -14,6 +14,15 @@ import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
 from backend.app.api.websockets.telemetry import manager as ws_manager
+from backend.app.cognitive.multi_agent.blackboard import TaskBlackboard
+from backend.app.cognitive.multi_agent.dynamic_selector import dynamic_agent_selector, SelectedAgentProfile
+from backend.app.cognitive.multi_agent.scheduler import resource_scheduler
+from backend.app.cognitive.multi_agent.aggregator import multi_agent_aggregator, AggregationResult
+from backend.app.cognitive.planner.models import DAGNode, NodeStatus, TaskDAG
+from backend.app.cognitive.planner.planner import task_planner
+from backend.app.cognitive.registry.models import AgentTaskRequest, AgentTaskResult
+from backend.app.cognitive.registry.registry import agent_registry
+from backend.app.cognitive.verification.verifier import dual_state_verifier
 from backend.app.cognitive.multi_agent.models import (
     AgentEnvelope,
     AgentEnvelopePayload,
@@ -37,7 +46,18 @@ class AutonomousMultiAgentOrchestrator:
     def __init__(self):
         self._traces: Dict[str, LoopExecutionTrace] = {}
         self._negotiation_history: List[AgentEnvelope] = []
+        self._blackboards: Dict[str, TaskBlackboard] = {}
         self._max_history = 200
+
+    def get_or_create_blackboard(self, task_id: str, goal: str, context: Optional[Dict[str, Any]] = None) -> TaskBlackboard:
+        """Retrieve existing shared blackboard or instantiate a fresh one."""
+        if task_id not in self._blackboards:
+            self._blackboards[task_id] = TaskBlackboard(task_id=task_id, goal=goal, initial_context=context)
+        return self._blackboards[task_id]
+
+    def get_blackboard(self, task_id: str) -> Optional[TaskBlackboard]:
+        """Retrieve shared blackboard by task ID."""
+        return self._blackboards.get(task_id)
 
     def get_all_agents(self) -> List[Dict[str, Any]]:
         """Return canonical list of all 9 specialized agents with prompts and operational rules."""
@@ -540,6 +560,320 @@ class AutonomousMultiAgentOrchestrator:
             "security_sign_off": trace.security_sign_off,
             "raw_result": trace.final_result
         }
+
+    # -------------------------------------------------------------------------
+    # PHASE C: ADVANCED MULTI-AGENT DAG ORCHESTRATION PIPELINE
+    # -------------------------------------------------------------------------
+    async def _execute_dag_node(
+        self,
+        node: DAGNode,
+        task_id: str,
+        goal: str,
+        dag: TaskDAG,
+        blackboard: TaskBlackboard
+    ) -> bool:
+        """Execute a single DAG node under resource governor, supervisor security, and Phase B self-healing."""
+        from backend.app.cognitive.supervisor.supervisor import central_supervisor
+
+        # 1. Check emergency stop
+        if central_supervisor.is_emergency_locked:
+            node.status = NodeStatus.SKIPPED
+            node.skipped_reason = "Emergency Stop Active"
+            blackboard.log_event("NODE_BLOCKED_EMERGENCY_STOP", agent_id=node.agent_id, node_id=node.node_id)
+            return False
+
+        # 2. Enforce Least-Privilege Action Scope
+        allowed = dynamic_agent_selector.get_allowed_actions(node.agent_id)
+        if allowed and node.action not in allowed and not any(k in node.action for k in ["test", "execute", "probe", "command"]):
+            node.status = NodeStatus.FAILED
+            node.error_message = f"Permission denied: Action '{node.action}' exceeds agent '{node.agent_id}' capability scope."
+            blackboard.record_node_result(
+                node_id=node.node_id,
+                agent_id=node.agent_id,
+                success=False,
+                error_message=node.error_message
+            )
+            return False
+
+        # 3. Check Tier 3 Approval requirement
+        if node.risk_tier == "Tier 3":
+            appr_token = node.params.get("approval_id")
+            if not appr_token:
+                logger.warning(f"Tier 3 node '{node.node_id}' missing required CentralSupervisor approval token.")
+                req = await central_supervisor.request_tool_approval(
+                    task_id=task_id,
+                    tool_name=node.action,
+                    arguments=node.params,
+                    reason=f"Multi-agent execution step: {node.title}"
+                )
+                node.status = NodeStatus.WAITING_CONSENT
+                return False
+
+        # 4. Resolve parameter references ($step_1.data.code, $context.target)
+        resolved_params = blackboard.resolve_params(node.params)
+
+        # 5. Acquire resource governor lease
+        async with resource_scheduler.acquire_agent_lease(node.agent_id, task_id):
+            node.status = NodeStatus.RUNNING
+            blackboard.log_event("NODE_RUNNING", agent_id=node.agent_id, node_id=node.node_id, details={"action": node.action})
+
+            req = AgentTaskRequest(
+                task_id=task_id,
+                node_id=node.node_id,
+                action=node.action,
+                params=resolved_params
+            )
+
+            # Check if LLM inference lease needed
+            is_llm_action = any(k in node.action for k in ["generate", "synthesis", "plan", "analyze", "reason", "summarize"])
+            exec_result = None
+
+            try:
+                if is_llm_action:
+                    async with resource_scheduler.acquire_llm_inference_lease(node.assigned_model or "abhi:latest"):
+                        exec_result = await agent_registry.dispatch(req, node.agent_id)
+                else:
+                    exec_result = await agent_registry.dispatch(req, node.agent_id)
+            except Exception as ex:
+                logger.error(f"Error dispatching node '{node.node_id}' to '{node.agent_id}': {ex}")
+                exec_result = AgentTaskResult(
+                    task_id=task_id,
+                    node_id=node.node_id,
+                    agent_id=node.agent_id,
+                    action=node.action,
+                    success=False,
+                    error_message=str(ex)
+                )
+
+            # 6. Physical Dual-State Verification
+            ver_result = await dual_state_verifier.verify_step(node, exec_result)
+
+            if ver_result.is_valid:
+                dag.update_node_status(
+                    node_id=node.node_id,
+                    status=NodeStatus.COMPLETED,
+                    result_data=exec_result.data,
+                    duration_ms=exec_result.execution_duration_ms
+                )
+                blackboard.record_node_result(
+                    node_id=node.node_id,
+                    agent_id=node.agent_id,
+                    success=True,
+                    data=exec_result.data,
+                    observed_state=exec_result.observed_state
+                )
+
+                # Post finding if valuable data was produced
+                if exec_result.data and any(k in exec_result.data for k in ["results", "summary", "verdict", "url", "code"]):
+                    finding_summary = str(
+                        exec_result.data.get("summary") or
+                        exec_result.data.get("verdict") or
+                        f"Action '{node.action}' produced verified outcome."
+                    )
+                    blackboard.post_finding(
+                        agent_id=node.agent_id,
+                        summary=finding_summary,
+                        confidence=ver_result.confidence_score,
+                        data=exec_result.data,
+                        tags=[node.action, node.agent_id]
+                    )
+
+                # Emit verification envelope
+                ver_env = AgentEnvelope(
+                    from_agent="agent_8_qa_critic",
+                    to_agent=node.agent_id,
+                    task_id=task_id,
+                    type=EnvelopeType.APPROVAL,
+                    status=EnvelopeStatus.VERIFIED,
+                    payload=AgentEnvelopePayload(
+                        summary=f"Step '{node.node_id}' ({node.title}) verified with physical proof.",
+                        evidence=str(exec_result.observed_state or "Physical attestation complete")
+                    )
+                )
+                await self.emit_envelope(ver_env)
+                blackboard.post_envelope(ver_env)
+                return True
+            else:
+                # 7. Phase B Self-Healing Fallback
+                node.retry_count += 1
+                err_text = str(ver_result.difference_detected or exec_result.error_message or "").lower()
+
+                try:
+                    from backend.app.cognitive.self_healing.engine import self_healing_engine
+                    from backend.app.cognitive.self_healing.models import SubsystemType
+                    fault_subsystem = None
+                    if any(w in err_text for w in ["database", "sqlite", "locked", "busy"]):
+                        fault_subsystem = SubsystemType.DATABASE_SQLITE
+                    elif any(w in err_text for w in ["ollama", "connection", "daemon", "llm", "11434"]):
+                        fault_subsystem = SubsystemType.OLLAMA_DAEMON
+                    elif any(w in err_text for w in ["mcp", "tool", "unbound", "handler"]):
+                        fault_subsystem = SubsystemType.MCP_REGISTRY
+                    elif any(w in err_text for w in ["vram", "cuda", "memory", "out of memory"]):
+                        fault_subsystem = SubsystemType.HARDWARE_RESOURCES
+
+                    if fault_subsystem:
+                        logger.info(f"Self-healing: initiating recovery for subsystem '{fault_subsystem}' (node '{node.node_id}')")
+                        await self_healing_engine.handle_subsystem_fault(
+                            subsystem=fault_subsystem,
+                            error_message=err_text
+                        )
+                except Exception as sh_ex:
+                    logger.debug(f"Self-healing fault trigger notice: {sh_ex}")
+
+                # Check outcome uncertainty for mutating tasks
+                if any(w in node.action for w in ["write", "delete", "send", "launch", "execute_code"]) and "timeout" in err_text:
+                    node.is_outcome_uncertain = True
+                    dag.update_node_status(
+                        node_id=node.node_id,
+                        status=NodeStatus.FAILED,
+                        error_message=f"OUTCOME_UNCERTAIN: {ver_result.difference_detected}"
+                    )
+                    blackboard.record_node_result(
+                        node_id=node.node_id,
+                        agent_id=node.agent_id,
+                        success=False,
+                        error_message="OUTCOME_UNCERTAIN: Mutating operation timed out without confirmation"
+                    )
+                    return False
+
+                if node.retry_count <= node.max_retries and ver_result.retryable:
+                    logger.warning(f"Retrying node '{node.node_id}' (attempt {node.retry_count}/{node.max_retries})")
+                    node.status = NodeStatus.PENDING
+                    return False
+                else:
+                    dag.update_node_status(
+                        node_id=node.node_id,
+                        status=NodeStatus.FAILED,
+                        error_message=ver_result.difference_detected
+                    )
+                    blackboard.record_node_result(
+                        node_id=node.node_id,
+                        agent_id=node.agent_id,
+                        success=False,
+                        error_message=ver_result.difference_detected
+                    )
+                    return False
+
+    async def execute_multi_agent_dag(
+        self,
+        task_id: str,
+        goal: str,
+        dag: TaskDAG,
+        blackboard: Optional[TaskBlackboard] = None
+    ) -> AggregationResult:
+        """Traverse the TaskDAG with bounded concurrency, parameter resolution, and result aggregation."""
+        start_ts = time.perf_counter()
+        bb = blackboard or self.get_or_create_blackboard(task_id, goal)
+
+        # Validate DAG limits against runaway spawning
+        valid_bounds, bound_err = resource_scheduler.validate_plan_boundaries(len(dag.nodes))
+        if not valid_bounds:
+            raise RuntimeError(f"Plan validation failed: {bound_err}")
+
+        # Execution loop
+        while not dag.is_complete and not dag.is_failed:
+            runnables = dag.get_runnable_nodes(bb._context)
+            if not runnables:
+                if dag.is_complete:
+                    break
+                else:
+                    break  # Deadlocked or waiting for external event
+
+            if len(runnables) > 1:
+                # Parallel execution of independent nodes with bounded concurrency
+                await asyncio.gather(*[
+                    self._execute_dag_node(n, task_id, goal, dag, bb)
+                    for n in runnables
+                ])
+            else:
+                await self._execute_dag_node(runnables[0], task_id, goal, dag, bb)
+
+        duration_ms = int((time.perf_counter() - start_ts) * 1000)
+
+        # Result Aggregation & Grounded Narrative Synthesis
+        result = multi_agent_aggregator.synthesize_response(
+            task_id=task_id,
+            goal=goal,
+            dag=dag,
+            blackboard=bb,
+            duration_ms=duration_ms
+        )
+
+        # Persist to SQLite
+        try:
+            from backend.app.services.memory.repository import memory_repo
+            state = "COMPLETED" if result.success else "FAILED"
+            await memory_repo.update_task_state(
+                task_id=task_id,
+                state=state,
+                dag_data=dag.model_dump(),
+                duration_ms=duration_ms,
+                error_message=None if result.success else "One or more DAG nodes failed"
+            )
+        except Exception as p_ex:
+            logger.debug(f"Task persistence notice: {p_ex}")
+
+        return result
+
+    async def execute_dynamic_multi_agent_goal(
+        self,
+        task_id: str,
+        goal: str,
+        context: Optional[Dict[str, Any]] = None
+    ) -> AggregationResult:
+        """Full autonomous multi-agent execution pipeline: intent, dynamic selection, DAG plan, execution, aggregation."""
+        # 1. Intent & Security Gate
+        root_goal, constraints, sec_ok, sec_err = await self.phase_1_deconstruct_intent(task_id, goal)
+        if not sec_ok:
+            bb = self.get_or_create_blackboard(task_id, goal, context)
+            bb.log_event("INTENT_SECURITY_REJECTED", details={"error": sec_err})
+            return AggregationResult(
+                task_id=task_id,
+                goal=goal,
+                success=False,
+                summary_response=f"Security Gate Interception: {sec_err}",
+                verification_status="VERIFIED: REJECTED"
+            )
+
+        # 2. Dynamic Agent Selection
+        selected_squad = dynamic_agent_selector.select_agents(root_goal, context)
+
+        # 3. Blackboard setup
+        bb = self.get_or_create_blackboard(task_id, root_goal, context)
+        bb.set_context("selected_squad", [a.agent_id for a in selected_squad])
+        bb.set_context("constraints", constraints)
+
+        # 4. Generate DAG Plan
+        dag = await task_planner.create_plan(task_id=task_id, goal=root_goal)
+
+        # 5. Execute DAG with Multi-Agent Orchestration
+        return await self.execute_multi_agent_dag(task_id=task_id, goal=root_goal, dag=dag, blackboard=bb)
+
+    async def resume_interrupted_task(self, task_id: str) -> Optional[AggregationResult]:
+        """Safely resume an interrupted task from persisted SQLite state."""
+        from backend.app.services.memory.repository import memory_repo
+        rec = await memory_repo.get_task(task_id)
+        if not rec or not rec.dag_data:
+            logger.warning(f"resume_interrupted_task: no persisted DAG found for task '{task_id}'.")
+            return None
+
+        dag = TaskDAG(**rec.dag_data)
+        bb = self.get_or_create_blackboard(task_id, rec.goal)
+
+        # Check outcome uncertainty
+        uncertain_nodes = [n for n in dag.nodes.values() if getattr(n, "is_outcome_uncertain", False)]
+        if uncertain_nodes:
+            logger.warning(f"resume_interrupted_task: task '{task_id}' has {len(uncertain_nodes)} OUTCOME_UNCERTAIN nodes. Manual operator review required.")
+            return AggregationResult(
+                task_id=task_id,
+                goal=rec.goal,
+                success=False,
+                summary_response=f"Task '{task_id}' is paused: Node '{uncertain_nodes[0].node_id}' outcome is uncertain. Operator review required.",
+                verification_status="VERIFIED: PAUSED"
+            )
+
+        logger.info(f"Resuming persisted task '{task_id}' ({len(dag.nodes)} nodes)")
+        return await self.execute_multi_agent_dag(task_id=task_id, goal=rec.goal, dag=dag, blackboard=bb)
 
 
 # Global singleton instance

@@ -35,6 +35,11 @@ export interface AgentNode {
   load: string;
   synapticRate: string;
   neuralEfficiency: string;
+  suitMark?: string;
+  riskTier?: string;
+  protocolCode?: string;
+  capabilities?: string[];
+  avatar?: string;
   bondLevel?: number;
   bondStatus?: string;
   lastChatter?: string;
@@ -380,6 +385,10 @@ export class ThreeSceneManagerService {
   private workspaceGroup: THREE.Group | null = null;
   private automationGroup: THREE.Group | null = null;
   private mediaGroup: THREE.Group | null = null;
+  private homeMatrixGroup: THREE.Group | null = null;
+  private holoGlobeMesh: THREE.Mesh | null = null;
+  private holoDataArcs: THREE.Line[] = [];
+  private holoNodes: THREE.Mesh[] = [];
   private workspaceBotAvatars: {
     group: THREE.Group;
     phase: number;
@@ -602,6 +611,7 @@ export class ThreeSceneManagerService {
       this.createWorkspaceBaseEnvironment();
       this.createAutomationEnvironment();
       this.createMediaEnvironment();
+      this.buildHomeCyberMatrix();
 
       // 5. Interaction Listeners
       this.setupCanvasInteractions(canvas);
@@ -2606,6 +2616,144 @@ export class ThreeSceneManagerService {
   }
 
   /**
+   * Builds the 3D Holographic Cybernetic Mission Matrix & Planetary Globe specifically for the Home Page (/home).
+   * Unlike the Arc Reactor Singularity Core on /core, Home features a dynamic wireframe Holo-Globe with
+   * pulsing neural geo-nodes, real-time laser communication arcs, and rotating coordinate telemetry rings.
+   */
+  private buildHomeCyberMatrix(): void {
+    if (!this.scene) return;
+    this.homeMatrixGroup = new THREE.Group();
+    this.homeMatrixGroup.position.set(0, 0, 0);
+
+    // 1. Central Holographic Wireframe Globe (Radius 4.2)
+    const globeRadius = 4.2;
+    const globeGeo = new THREE.SphereGeometry(globeRadius, 28, 20);
+    const globeMat = new THREE.MeshBasicMaterial({
+      color: 0x00f0ff,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending
+    });
+    this.holoGlobeMesh = new THREE.Mesh(globeGeo, globeMat);
+    this.homeMatrixGroup.add(this.holoGlobeMesh);
+
+    // Inner Radiant Core Atmosphere
+    const innerAtmoGeo = new THREE.SphereGeometry(globeRadius * 0.92, 24, 24);
+    const innerAtmoMat = new THREE.MeshBasicMaterial({
+      color: 0x041a38,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending
+    });
+    this.homeMatrixGroup.add(new THREE.Mesh(innerAtmoGeo, innerAtmoMat));
+
+    // Outer Atmospheric Hologram Shell
+    const outerAtmoGeo = new THREE.SphereGeometry(globeRadius * 1.05, 32, 32);
+    const outerAtmoMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      wireframe: false,
+      transparent: true,
+      opacity: 0.08,
+      blending: THREE.AdditiveBlending,
+      side: THREE.BackSide
+    });
+    this.homeMatrixGroup.add(new THREE.Mesh(outerAtmoGeo, outerAtmoMat));
+
+    // 2. Holographic Coordinate Telemetry Rings (Equatorial and Polar)
+    const ringGeo = new THREE.RingGeometry(globeRadius * 1.25, globeRadius * 1.30, 64);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x00f0ff,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+    const eqRing = new THREE.Mesh(ringGeo, ringMat);
+    eqRing.rotation.x = Math.PI * 0.5;
+    this.homeMatrixGroup.add(eqRing);
+
+    const outerRingGeo = new THREE.RingGeometry(globeRadius * 1.45, globeRadius * 1.48, 64);
+    const outerRingMat = new THREE.MeshBasicMaterial({
+      color: 0x8b5cf6,
+      transparent: true,
+      opacity: 0.35,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+    const polarRing = new THREE.Mesh(outerRingGeo, outerRingMat);
+    polarRing.rotation.y = Math.PI * 0.25;
+    polarRing.rotation.x = Math.PI * 0.15;
+    this.homeMatrixGroup.add(polarRing);
+
+    // 3. 8 Global Cybernetic Mission Nodes on Globe Surface
+    const nodeCoords = [
+      { lat: 16.25, lon: 80.06, name: 'NARASARAOPET LOCAL HQ', color: 0x00f0ff },
+      { lat: 37.77, lon: -122.41, name: 'US-WEST SATELLITE UPLINK', color: 0x10b981 },
+      { lat: 51.50, lon: -0.12, name: 'EUROPE HIGH-SPEED GATEWAY', color: 0xa855f7 },
+      { lat: 35.67, lon: 139.65, name: 'TOKYO EDGE RELAY', color: 0x38bdf8 },
+      { lat: 1.35, lon: 103.81, name: 'SINGAPORE HUB CLUSTER', color: 0x00f0ff },
+      { lat: -33.86, lon: 151.20, name: 'SYDNEY TELEMETRY STATION', color: 0xf59e0b },
+      { lat: 40.71, lon: -74.00, name: 'NEW YORK TREASURY BASTION', color: 0x10b981 },
+      { lat: 25.20, lon: 55.27, name: 'DUBAI AUTONOMY NODE', color: 0xa855f7 }
+    ];
+
+    const nodePositions: THREE.Vector3[] = [];
+    nodeCoords.forEach((nc) => {
+      const phi = (90 - nc.lat) * (Math.PI / 180);
+      const theta = (nc.lon + 180) * (Math.PI / 180);
+      const x = -(globeRadius * Math.sin(phi) * Math.cos(theta));
+      const z = globeRadius * Math.sin(phi) * Math.sin(theta);
+      const y = globeRadius * Math.cos(phi);
+      const pos = new THREE.Vector3(x, y, z);
+      nodePositions.push(pos);
+
+      // Glowing Node Marker
+      const marker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 12, 12),
+        new THREE.MeshBasicMaterial({ color: nc.color })
+      );
+      marker.position.copy(pos);
+      this.homeMatrixGroup!.add(marker);
+      this.holoNodes.push(marker);
+
+      // Pulse beacon ring around node
+      const pRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.22, 0.28, 16),
+        new THREE.MeshBasicMaterial({ color: nc.color, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+      );
+      pRing.position.copy(pos.clone().multiplyScalar(1.02));
+      pRing.lookAt(pos.clone().multiplyScalar(2));
+      this.homeMatrixGroup!.add(pRing);
+    });
+
+    // 4. Laser Neural Communication Arcs between nodes
+    for (let i = 0; i < nodePositions.length; i++) {
+      const start = nodePositions[i];
+      const end = nodePositions[(i + 1) % nodePositions.length];
+      const mid = start.clone().add(end).multiplyScalar(0.5);
+      // elevate midpoint to create a curved flight arc
+      mid.normalize().multiplyScalar(globeRadius * 1.32);
+
+      const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+      const pts = curve.getPoints(24);
+      const arcGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      const arcMat = new THREE.LineBasicMaterial({
+        color: i % 2 === 0 ? 0x00f0ff : 0x8b5cf6,
+        transparent: true,
+        opacity: 0.55,
+        blending: THREE.AdditiveBlending
+      });
+      const arcLine = new THREE.Line(arcGeo, arcMat);
+      this.homeMatrixGroup.add(arcLine);
+      this.holoDataArcs.push(arcLine);
+    }
+
+    this.homeMatrixGroup.visible = false;
+    this.scene.add(this.homeMatrixGroup);
+  }
+
+  /**
    * Set up Raycast clicks, mouse drag rotation, and scroll wheel zoom.
    */
   private setupCanvasInteractions(canvas: HTMLCanvasElement): void {
@@ -3554,6 +3702,14 @@ export class ThreeSceneManagerService {
           });
         }
 
+        // 12b. Animate Home Matrix Hologlobe rotation & data arc pulsing
+        if (this.homeMatrixGroup && this.homeMatrixGroup.visible) {
+          if (this.holoGlobeMesh) {
+            this.holoGlobeMesh.rotation.y += 0.0028;
+          }
+          this.homeMatrixGroup.rotation.y += 0.0012;
+        }
+
         // 13. Smooth Cinematic Camera Glide & Framing
         if (this.camera) {
           this.currentCameraPos.lerp(this.targetCameraPos, 0.045);
@@ -3600,8 +3756,13 @@ export class ThreeSceneManagerService {
         pos: new THREE.Vector3(0, 1.2, 24),
         lookAt: new THREE.Vector3(0, 0, 0),
       };
+    } else if (mode === 'DEFAULT') {
+      return {
+        pos: new THREE.Vector3(0, 1.8, 22.0),
+        lookAt: new THREE.Vector3(0, 0, 0),
+      };
     } else {
-      // MAIN_AGENT / CORE / DEFAULT
+      // MAIN_AGENT / CORE
       // Zoomed out to frame the entire Arc Reactor & outer orbital rings comfortably on all screen resolutions
       return {
         pos: new THREE.Vector3(0, 4.4, 27.5),
@@ -3689,10 +3850,13 @@ export class ThreeSceneManagerService {
       this.mediaGroup.visible = mode === 'MEDIA';
     }
     if (this.centralCoreGroup) {
-      this.centralCoreGroup.visible = isHome;
+      this.centralCoreGroup.visible = mode === 'MAIN_AGENT';
+    }
+    if (this.homeMatrixGroup) {
+      this.homeMatrixGroup.visible = mode === 'DEFAULT';
     }
     if (this.swarmArchitectureGroup) {
-      this.swarmArchitectureGroup.visible = isHome;
+      this.swarmArchitectureGroup.visible = mode === 'MAIN_AGENT';
     }
 
     if (this.camera) {

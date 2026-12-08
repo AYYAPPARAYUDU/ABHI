@@ -8,22 +8,22 @@
 :root {
   color-scheme: dark;
 
-  /* Standard 15 Dynamic Theme Tokens (Obsidian Dark Default) */
-  --bg-primary: #0b0f19;
-  --bg-secondary: #0f172a;
-  --surface-raised: #131d31;
-  --surface-inset: #070b14;
-  --text-primary: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --accent-primary: #00f0ff;
-  --accent-secondary: #a855f7;
-  --core-glow: #00f0ff;
-  --border-subtle: rgba(255, 255, 255, 0.09);
-  --border-active: rgba(0, 240, 255, 0.5);
-  --success: #10b981;
-  --warning: #f59e0b;
-  --error: #ef4444;
+  /* Standard 15 Dynamic Theme Tokens (Artwork Exact: Crimson Serenity & Celadon Sage) */
+  --bg-primary: #17221d;
+  --bg-secondary: #1c2822;
+  --surface-raised: #223028;
+  --surface-inset: #121b17;
+  --text-primary: #f5f7f4;
+  --text-secondary: #a6bea2;
+  --text-muted: #768e80;
+  --accent-primary: #f43c50;
+  --accent-secondary: #8fa694;
+  --core-glow: #f43c50;
+  --border-subtle: rgba(143, 166, 148, 0.25);
+  --border-active: rgba(244, 60, 80, 0.55);
+  --success: #34d399;
+  --warning: #e5a855;
+  --error: #f43c50;
 
   /* Universal Typography Scale (Strict Minimum Readable Label Standard >= 0.75rem / 12px) */
   --text-xs: 0.75rem;
@@ -66,7 +66,7 @@
   /* Color Palette — Core Legacy Bridge */
   --abhi-bg-surface-1: var(--surface-raised);
   --abhi-bg-surface-2: var(--surface-raised);
-  --abhi-bg-surface-glass: rgba(19, 29, 49, 0.88);
+  --abhi-bg-surface-glass: rgba(34, 48, 40, 0.88);
   --abhi-bg-surface-card: var(--surface-raised);
 
   /* Color Palette — Borders */

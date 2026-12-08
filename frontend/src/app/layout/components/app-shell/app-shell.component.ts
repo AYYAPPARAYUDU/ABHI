@@ -73,9 +73,21 @@ export class AppShellComponent {
     );
   });
 
+  readonly showFloatingMenu = computed(() => {
+    const url = this.currentUrl() || '';
+    // Suppress floating menu on Home and Core where dedicated cockpits exist
+    return !(url === '' || url === '/' || url.startsWith('/home') || url.startsWith('/core'));
+  });
+
   readonly is3DScenePage = computed(() => {
     const url = this.currentUrl() || '';
-    return url.startsWith('/core') || url.startsWith('/workspace');
+    return (
+      url === '' ||
+      url === '/' ||
+      url.startsWith('/home') ||
+      url.startsWith('/core') ||
+      url.startsWith('/workspace')
+    );
   });
 
   readonly pageBackgroundClass = computed(() => {

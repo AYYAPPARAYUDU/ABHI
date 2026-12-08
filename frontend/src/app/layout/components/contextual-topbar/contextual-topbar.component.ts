@@ -235,15 +235,16 @@ export class ContextualTopbarComponent implements OnInit, OnDestroy, AfterViewIn
   }
 
   readonly accentSwatches: readonly string[] = [
-    '#2563eb', // Royal Blue (Modern Light)
-    '#3882f6', // Radiant Blue (Obsidian Dark)
+    '#f43c50', // Crimson Sakura (Default Wallpaper)
+    '#ff5c6e', // Radiant Rose
+    '#8fa694', // Celadon Sage (Wallpaper Water)
+    '#34d399', // Spring Emerald
+    '#e5a855', // Bamboo Gold
+    '#38bdf8', // Sky Mist
+    '#c084fc', // Kyoto Lavender
     '#00f0ff', // Cyber Cyan
-    '#7c3aed', // Electric Violet (Cyber Neon)
-    '#0d7a57', // Forest Emerald (Fintech)
-    '#10b981', // Mint Matrix
-    '#d97706', // Terracotta Gold
-    '#ff4d4d', // Sunset Crimson
-    '#ec4899'  // Electric Magenta
+    '#2563eb', // Royal Blue
+    '#f59e0b'  // Amber Sunset
   ];
 
   selectThemePreset(presetId: string, event?: MouseEvent): void {
@@ -253,7 +254,7 @@ export class ContextualTopbarComponent implements OnInit, OnDestroy, AfterViewIn
     this.themeService.setPreset(presetId);
   }
 
-  selectThemeMode(mode: 'light' | 'dark' | 'warm' | 'cyber'): void {
+  selectThemeMode(mode: 'crimson' | 'light' | 'dark' | 'warm' | 'cyber'): void {
     this.themeService.setMode(mode);
   }
 

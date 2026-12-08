@@ -6,9 +6,11 @@ Provides full chat, generation, streaming, tool-calling, embeddings, and structu
 """
 
 import asyncio
+from contextlib import asynccontextmanager
 import json
 import re
 import time
+import uuid
 from typing import Any, AsyncGenerator, Dict, List, Optional, Union
 import httpx
 from pydantic import BaseModel, Field
@@ -32,13 +34,91 @@ class ModelInfo(BaseModel):
     capabilities: List[str] = []
 
 
+class ToolCallFunction(BaseModel):
+    name: str
+    arguments: Dict[str, Any] = Field(default_factory=dict)
+
+
+class ToolCall(BaseModel):
+    id: Optional[str] = None
+    type: str = "function"
+    function: ToolCallFunction
+
+
 class LLMResponse(BaseModel):
     model: str
     response: str
+    tool_calls: Optional[List[ToolCall]] = None
+    thinking: Optional[str] = None
     done: bool = True
     total_duration_ns: Optional[int] = None
     eval_count: Optional[int] = None
     prompt_eval_count: Optional[int] = None
+
+    @property
+    def has_tool_calls(self) -> bool:
+        return bool(self.tool_calls and len(self.tool_calls) > 0)
+
+
+class StreamChunk(BaseModel):
+    content: str = ""
+    thinking: Optional[str] = None
+    tool_calls: Optional[List[ToolCall]] = None
+    done: bool = False
+    model: Optional[str] = None
+    total_duration_ns: Optional[int] = None
+
+    def __str__(self) -> str:
+        return self.content
+
+
+def normalize_tool_calls(raw_calls: Any) -> Optional[List[ToolCall]]:
+    """Normalize tool calls from Ollama SDK objects or REST API dicts into structured ToolCall models."""
+    if not raw_calls or not isinstance(raw_calls, (list, tuple)):
+        return None
+    normalized: List[ToolCall] = []
+    for item in raw_calls:
+        try:
+            if hasattr(item, "function"):
+                func_obj = getattr(item, "function")
+                name = getattr(func_obj, "name", "")
+                args = getattr(func_obj, "arguments", {})
+                call_id = getattr(item, "id", None)
+            elif isinstance(item, dict):
+                func_dict = item.get("function", {})
+                if isinstance(func_dict, dict):
+                    name = func_dict.get("name", "")
+                    args = func_dict.get("arguments", {})
+                else:
+                    name = str(func_dict)
+                    args = {}
+                call_id = item.get("id")
+            else:
+                continue
+
+            if not name:
+                continue
+
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except Exception:
+                    args = {"raw_arguments": args}
+            elif not isinstance(args, dict):
+                args = {"value": args}
+
+            normalized.append(
+                ToolCall(
+                    id=call_id or f"call_{uuid.uuid4().hex[:8]}",
+                    type="function",
+                    function=ToolCallFunction(name=str(name).strip(), arguments=args)
+                )
+            )
+        except Exception as ex:
+            logger.debug(f"Skipping malformed tool call: {ex}")
+            continue
+
+    return normalized if normalized else None
 
 
 def clean_json_markdown(text: str) -> str:
@@ -73,6 +153,27 @@ class OllamaClient:
         self.default_model = default_model or settings.OLLAMA_DEFAULT_MODEL
         self.timeout = timeout or settings.OLLAMA_TIMEOUT_SECONDS
         self._async_client: Optional[Any] = None
+        self.last_stream_tool_calls: Optional[List[ToolCall]] = None
+        self.last_stream_thinking: str = ""
+        self._active_inferences: int = 0
+
+    @property
+    def active_inferences(self) -> int:
+        """Return the number of currently active inference sessions."""
+        return self._active_inferences
+
+    def is_inference_active(self) -> bool:
+        """Check if any inference or stream generation is currently in-flight."""
+        return self._active_inferences > 0
+
+    @asynccontextmanager
+    async def track_inference(self):
+        """Context manager to safely track active inference lifecycle."""
+        self._active_inferences += 1
+        try:
+            yield
+        finally:
+            self._active_inferences = max(0, self._active_inferences - 1)
 
     def _get_sdk_client(self) -> Any:
         """Get or initialize the official ollama.AsyncClient instance."""
@@ -371,6 +472,9 @@ class OllamaClient:
 
                 msg = getattr(res, "message", None)
                 content = getattr(msg, "content", "") if msg else ""
+                raw_tool_calls = getattr(msg, "tool_calls", None) if msg else None
+                tool_calls = normalize_tool_calls(raw_tool_calls)
+                thinking = getattr(msg, "thinking", None) if msg else None
                 total_duration = getattr(res, "total_duration", None) or (time.perf_counter_ns() - start_ns)
                 eval_count = getattr(res, "eval_count", None) or len(content.split())
                 prompt_eval_count = getattr(res, "prompt_eval_count", None) or sum(len(m.get("content", "").split()) for m in messages)
@@ -378,6 +482,8 @@ class OllamaClient:
                 return LLMResponse(
                     model=target_model,
                     response=content,
+                    tool_calls=tool_calls,
+                    thinking=thinking,
                     done=True,
                     total_duration_ns=total_duration,
                     eval_count=eval_count,
@@ -403,46 +509,76 @@ class OllamaClient:
             res = await client.post(f"{self.base_url}/api/chat", json=payload)
             res.raise_for_status()
             data = res.json()
-            content = data.get("message", {}).get("content", "")
+            msg_data = data.get("message", {})
+            content = msg_data.get("content", "")
+            raw_tool_calls = msg_data.get("tool_calls", None)
+            tool_calls = normalize_tool_calls(raw_tool_calls)
+            thinking = msg_data.get("thinking", None)
             return LLMResponse(
                 model=data.get("model", target_model),
                 response=content,
+                tool_calls=tool_calls,
+                thinking=thinking,
                 done=data.get("done", True),
                 total_duration_ns=data.get("total_duration", time.perf_counter_ns() - start_ns),
                 eval_count=data.get("eval_count", len(content.split())),
                 prompt_eval_count=data.get("prompt_eval_count", 0)
             )
 
-    async def chat_stream(
+    async def chat_stream_chunks(
         self,
         messages: List[Dict[str, Any]],
         model: Optional[str] = None,
+        tools: Optional[List[Dict[str, Any]]] = None,
         options: Optional[Dict[str, Any]] = None,
         **kwargs: Any
-    ) -> AsyncGenerator[str, None]:
-        """Stream multi-turn chat token chunks from local model in real-time."""
+    ) -> AsyncGenerator[StreamChunk, None]:
+        """Stream multi-turn chat chunks including normalized tool calls, thinking, and content."""
         target_model = model or self.default_model
-        sdk = self._get_sdk_client()
+        active_options = self._prepare_options(options)
+        self.last_stream_tool_calls = None
+        self.last_stream_thinking = ""
+        accumulated_tool_calls: List[ToolCall] = []
 
+        sdk = self._get_sdk_client()
         if sdk is not None:
             try:
                 sdk_args: Dict[str, Any] = {
                     "model": target_model,
                     "messages": messages,
                     "stream": True,
-                    "keep_alive": settings.OLLAMA_KEEP_ALIVE
+                    "keep_alive": settings.OLLAMA_KEEP_ALIVE,
+                    "options": active_options
                 }
-                if options:
-                    sdk_args["options"] = options
+                if tools:
+                    sdk_args["tools"] = tools
 
                 stream_iter = await sdk.chat(**sdk_args)
                 async for chunk in stream_iter:
                     msg = getattr(chunk, "message", None)
-                    part = getattr(msg, "content", "") if msg else ""
-                    if part:
-                        yield part
-                    if getattr(chunk, "done", False):
+                    content = getattr(msg, "content", "") if msg else ""
+                    raw_tc = getattr(msg, "tool_calls", None) if msg else None
+                    tc = normalize_tool_calls(raw_tc)
+                    thinking = getattr(msg, "thinking", None) if msg else None
+                    if tc:
+                        accumulated_tool_calls.extend(tc)
+                    if thinking:
+                        self.last_stream_thinking += thinking
+
+                    is_done = getattr(chunk, "done", False)
+                    sc = StreamChunk(
+                        content=content or "",
+                        thinking=thinking,
+                        tool_calls=tc,
+                        done=is_done,
+                        model=getattr(chunk, "model", target_model),
+                        total_duration_ns=getattr(chunk, "total_duration", 0) or 0
+                    )
+                    yield sc
+                    if is_done:
                         break
+                if accumulated_tool_calls:
+                    self.last_stream_tool_calls = accumulated_tool_calls
                 return
             except Exception as e:
                 logger.warning(f"Ollama SDK chat_stream failed: {str(e)}; falling back to HTTP chat stream.")
@@ -452,22 +588,61 @@ class OllamaClient:
             "model": target_model,
             "messages": messages,
             "stream": True,
-            "keep_alive": settings.OLLAMA_KEEP_ALIVE
+            "keep_alive": settings.OLLAMA_KEEP_ALIVE,
+            "options": active_options
         }
-        if options:
-            payload["options"] = options
+        if tools:
+            payload["tools"] = tools
 
         async with httpx.AsyncClient(timeout=float(self.timeout)) as client:
             async with client.stream("POST", f"{self.base_url}/api/chat", json=payload) as res:
                 res.raise_for_status()
                 async for line in res.aiter_lines():
                     if line:
-                        chunk = json.loads(line)
-                        part = chunk.get("message", {}).get("content", "")
-                        if part:
-                            yield part
-                        if chunk.get("done", False):
+                        data = json.loads(line)
+                        msg_data = data.get("message", {})
+                        content = msg_data.get("content", "")
+                        thinking = msg_data.get("thinking", None)
+                        raw_tc = msg_data.get("tool_calls", None)
+                        tc = normalize_tool_calls(raw_tc)
+                        if tc:
+                            accumulated_tool_calls.extend(tc)
+                        if thinking:
+                            self.last_stream_thinking += thinking
+
+                        is_done = data.get("done", False)
+                        sc = StreamChunk(
+                            content=content or "",
+                            thinking=thinking,
+                            tool_calls=tc,
+                            done=is_done,
+                            model=data.get("model", target_model),
+                            total_duration_ns=data.get("total_duration", 0) or 0
+                        )
+                        yield sc
+                        if is_done:
                             break
+        if accumulated_tool_calls:
+            self.last_stream_tool_calls = accumulated_tool_calls
+
+    async def chat_stream(
+        self,
+        messages: List[Dict[str, Any]],
+        model: Optional[str] = None,
+        tools: Optional[List[Dict[str, Any]]] = None,
+        options: Optional[Dict[str, Any]] = None,
+        **kwargs: Any
+    ) -> AsyncGenerator[str, None]:
+        """Stream multi-turn chat token chunks (str) from local model in real-time."""
+        async for chunk in self.chat_stream_chunks(
+            messages=messages,
+            model=model,
+            tools=tools,
+            options=options,
+            **kwargs
+        ):
+            if chunk.content:
+                yield chunk.content
 
     async def embed(self, text: Union[str, List[str]], model: Optional[str] = None) -> List[List[float]]:
         """Generate high-dimensional embeddings according to official Ollama /api/embed specifications."""

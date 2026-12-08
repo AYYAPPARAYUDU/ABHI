@@ -1,4 +1,4 @@
-import { Component, HostListener, inject, computed, ElementRef, effect, signal, Input, AfterViewInit } from '@angular/core';
+import { Component, HostListener, inject, computed, ElementRef, effect, signal, Input, AfterViewInit, ViewEncapsulation } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -23,7 +23,8 @@ import { AgentTaskCardComponent } from '../agent-task-card/agent-task-card.compo
     AgentTaskCardComponent
   ],
   templateUrl: './command-palette.component.html',
-  styleUrl: './command-palette.component.css'
+  styleUrl: './command-palette.component.css',
+  encapsulation: ViewEncapsulation.None
 })
 export class CommandPaletteComponent implements AfterViewInit {
   @Input() embedded = false;
@@ -65,7 +66,7 @@ export class CommandPaletteComponent implements AfterViewInit {
           if (modal && backdrop) {
             this.animService.popInModal(modal, backdrop);
           }
-          const inputEl = root.querySelector('.command-master-input') as HTMLInputElement;
+          const inputEl = root.querySelector('.command-modal-input, .command-master-input') as HTMLInputElement;
           inputEl?.focus();
         }, 20);
       }
@@ -173,15 +174,6 @@ export class CommandPaletteComponent implements AfterViewInit {
       handler: () => this.router.navigate(['/business']),
     },
     {
-      id: 'cmd_intelligence',
-      title: 'Intelligence Lab & Neural Attention',
-      subtitle: 'Self-attention heatmaps, token logits & model evaluation',
-      icon: '🧠',
-      category: 'NAVIGATION',
-      shortcut: 'G I',
-      handler: () => this.router.navigate(['/intelligence']),
-    },
-    {
       id: 'cmd_apps',
       title: 'Native Windows OS Applications',
       subtitle: 'Launch Calculator, Notepad, Explorer, Terminal',
@@ -225,15 +217,6 @@ export class CommandPaletteComponent implements AfterViewInit {
       category: 'NAVIGATION',
       shortcut: 'G N',
       handler: () => this.router.navigate(['/network']),
-    },
-    {
-      id: 'cmd_system',
-      title: 'System Diagnostics & Telemetry',
-      subtitle: 'GPU 100% VRAM, Ollama 32k context & health checks',
-      icon: '⚙',
-      category: 'SYSTEM',
-      shortcut: 'G S',
-      handler: () => this.router.navigate(['/system']),
     },
     {
       id: 'cmd_browser',

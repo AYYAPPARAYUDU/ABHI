@@ -1,126 +1,160 @@
-"""Diagnosis engine leveraging local Ollama LLM with bounded context injection."""
+"""Fault Diagnostician & Failure Classifier (Phase B).
 
-import os
+Diagnoses root causes, checks recovery memory playbooks, and classifies failures into taxonomy.
+"""
+
 import json
+import os
 from pathlib import Path
-from typing import Dict, List, Optional
-from backend.app.cognitive.self_healing.models import DefectReport, DiagnosisHypothesis, RepairRiskTier
+from typing import Dict, List, Optional, Tuple
+
+from backend.app.cognitive.self_healing.models import (
+    DefectReport,
+    DiagnosisHypothesis,
+    FailureCategory,
+    FailureSeverity,
+    RecoveryStrategyType,
+    RepairRiskTier,
+    SubsystemType,
+)
+from backend.app.cognitive.self_healing.persistence import self_healing_repo
 from backend.app.cognitive.self_healing.sanitizer import sanitizer
-from backend.app.services.llm.ollama_client import ollama_client
 from backend.app.core.logging import logger
+from backend.app.services.llm.ollama_client import ollama_client
 
 
 class DiagnosisEngine:
-    """Diagnoses root causes from sanitized evidence using local Ollama model."""
+    """Diagnoses root causes from runtime evidence and recommends verified recovery strategies."""
 
     def __init__(self, project_root: Optional[Path] = None):
-        self.project_root = project_root or Path(__file__).resolve().parent.parent.parent.parent.parent
+        self.project_root = (project_root or Path(__file__).resolve().parent.parent.parent.parent.parent).resolve()
 
-    def _determine_risk_tier(self, affected_files: List[str], error_type: str) -> RepairRiskTier:
-        """Assign risk tier based on file sensitivity and security boundaries."""
-        for f in affected_files:
-            if sanitizer.is_protected_path(f):
-                return RepairRiskTier.PROTECTED
-            norm = f.replace("\\", "/").lower()
-            if any(k in norm for k in ["supervisor", "auth", "security", "database", "migration", "payment", "execute_command"]):
-                return RepairRiskTier.MEDIUM
+    def classify_subsystem(self, error_type: str, message: str, component: str) -> SubsystemType:
+        """Infer target subsystem from error characteristics."""
+        combined = f"{error_type} {message} {component}".lower()
+        if any(k in combined for k in ["sqlite", "database", "sqlalchemy", "db", "wal", "locked", "operationalerror"]):
+            return SubsystemType.DATABASE_SQLITE
+        if any(k in combined for k in ["ollama", "11434", "connection refused", "httpx", "llm", "client_session"]):
+            return SubsystemType.OLLAMA_DAEMON
+        if any(k in combined for k in ["mcp", "tool", "handler", "unknown_tool", "argument"]):
+            return SubsystemType.MCP_REGISTRY
+        if any(k in combined for k in ["vram", "cuda", "gpu", "out of memory", "oom", "memory_pressure", "ram_pressure"]):
+            return SubsystemType.HARDWARE_RESOURCES
+        if any(k in combined for k in ["worker", "daemon", "playwright", "desktop_worker"]):
+            return SubsystemType.WORKER_LIFECYCLE
+        return SubsystemType.TASK_WORKFLOW
 
-        if any(k in error_type.lower() for k in ["auth", "permission", "security"]):
-            return RepairRiskTier.PROTECTED
+    def classify_failure_category(self, error_type: str, message: str) -> FailureCategory:
+        """Categorize failure into Phase B taxonomy."""
+        combined = f"{error_type} {message}".lower()
+        if any(k in combined for k in ["emergency_stop", "unauthorized", "consent", "permission", "security"]):
+            return FailureCategory.SECURITY_RELATED
+        if any(k in combined for k in ["outcome uncertain", "outcome_uncertain", "timed out", "non-idempotent"]):
+            return FailureCategory.OUTCOME_UNCERTAIN
+        if any(k in combined for k in ["oom", "cuda out of memory", "corrupt", "disk full", "fatal"]):
+            return FailureCategory.CRITICAL
+        if any(k in combined for k in ["filenotfound", "importerror", "syntaxerror", "attributeerror", "keyerror", "persistent"]):
+            return FailureCategory.PERSISTENT
+        # Default transient for socket blips, momentary locks, timeouts
+        return FailureCategory.TRANSIENT
 
-        return RepairRiskTier.LOW
+    def classify_severity(self, category: FailureCategory, error_type: str) -> FailureSeverity:
+        """Determine severity level based on category and threat to system operation."""
+        if category == FailureCategory.CRITICAL:
+            return FailureSeverity.FATAL
+        if category in [FailureCategory.SECURITY_RELATED, FailureCategory.OUTCOME_UNCERTAIN]:
+            return FailureSeverity.HIGH
+        if category == FailureCategory.PERSISTENT:
+            return FailureSeverity.MEDIUM
+        return FailureSeverity.LOW
 
-    def _gather_file_context(self, filepaths: List[str], max_lines: int = 150) -> Dict[str, str]:
-        """Read sanitized source code slices for context injection."""
-        snippets = {}
-        for fp in filepaths:
-            full_p = self.project_root / fp if not os.path.isabs(fp) else Path(fp)
-            if full_p.exists() and full_p.is_file() and not sanitizer.is_protected_path(str(full_p)):
-                try:
-                    lines = full_p.read_text(encoding="utf-8", errors="replace").splitlines()
-                    snippets[fp] = "\n".join(lines[:max_lines])
-                except Exception as e:
-                    logger.warning(f"Could not read context file {fp}: {e}")
-        return snippets
+    def resolve_strategy(
+        self,
+        subsystem: SubsystemType,
+        category: FailureCategory,
+        message: str
+    ) -> Tuple[RecoveryStrategyType, RepairRiskTier, bool]:
+        """Resolve optimal recovery strategy and risk tier."""
+        # 1. Security / Outcome Uncertain -> Manual Reconciliation or no-op
+        if category == FailureCategory.SECURITY_RELATED:
+            return RecoveryStrategyType.MANUAL_RECONCILIATION_REQUIRED, RepairRiskTier.PROTECTED, True
 
-    async def diagnose(self, defect: DefectReport, candidate_files: Optional[List[str]] = None) -> DiagnosisHypothesis:
-        """Perform evidence-based LLM diagnosis."""
-        target_files = candidate_files or []
-        # Attempt to auto-detect source file from stack trace
-        if not target_files and defect.stack_trace:
-            for line in defect.stack_trace.splitlines():
-                if "File \"" in line or "File '" in line:
-                    parts = line.split('"') if 'File "' in line else line.split("'")
-                    if len(parts) >= 2:
-                        p = parts[1]
-                        if str(self.project_root) in p:
-                            rel_p = str(Path(p).relative_to(self.project_root)).replace("\\", "/")
-                            if rel_p not in target_files and not sanitizer.is_protected_path(rel_p):
-                                target_files.append(rel_p)
+        if category == FailureCategory.OUTCOME_UNCERTAIN:
+            return RecoveryStrategyType.MANUAL_RECONCILIATION_REQUIRED, RepairRiskTier.MEDIUM, False
 
-        file_contexts = self._gather_file_context(target_files)
-        risk_tier = self._determine_risk_tier(target_files, defect.error_type)
-        requires_approval = risk_tier in [RepairRiskTier.MEDIUM, RepairRiskTier.PROTECTED]
+        # 2. Subsystem specific strategies
+        if subsystem == SubsystemType.DATABASE_SQLITE:
+            return RecoveryStrategyType.SQLITE_WAL_CHECKPOINT_RECONNECT, RepairRiskTier.LOW, False
 
-        # Prepare prompt for local Ollama model
-        prompt = (
-            f"You are the ABHI autonomous self-repair engineering agent.\n"
-            f"Diagnose this defect strictly and output JSON.\n\n"
-            f"Defect ID: {defect.defect_id}\n"
-            f"Error Type: {defect.error_type}\n"
-            f"Component: {defect.component}\n"
-            f"Message: {defect.message}\n"
-            f"Stack Trace:\n{defect.stack_trace or 'None'}\n"
-            f"Source Files:\n{json.dumps(file_contexts, indent=2)}\n\n"
-            f"Respond with JSON format:\n"
-            f"{{\n"
-            f"  \"root_cause_hypothesis\": \"explanation of failure mechanism\",\n"
-            f"  \"affected_files\": [\"list of file paths relative to project root\"],\n"
-            f"  \"confidence_score\": 0.95,\n"
-            f"  \"suggested_fix_summary\": \"summary of code patch\",\n"
-            f"  \"reproduction_strategy\": \"how to reproduce via pytest or command\"\n"
-            f"}}"
-        )
+        if subsystem == SubsystemType.OLLAMA_DAEMON:
+            return RecoveryStrategyType.OLLAMA_CLIENT_SESSION_RESET, RepairRiskTier.LOW, False
 
-        # Check local Ollama health
-        is_healthy = await ollama_client.is_healthy()
-        if is_healthy:
-            try:
-                import asyncio
-                raw_response = await asyncio.wait_for(
-                    ollama_client.generate(prompt=prompt, stream=False),
-                    timeout=8.0
-                )
-                clean_json = raw_response.strip()
-                if "```json" in clean_json:
-                    clean_json = clean_json.split("```json")[1].split("```")[0].strip()
-                elif "```" in clean_json:
-                    clean_json = clean_json.split("```")[1].split("```")[0].strip()
+        if subsystem == SubsystemType.MCP_REGISTRY:
+            return RecoveryStrategyType.MCP_TOOL_HANDLER_RECONNECT, RepairRiskTier.LOW, False
 
-                parsed = json.loads(clean_json)
-                return DiagnosisHypothesis(
-                    defect_id=defect.defect_id,
-                    root_cause_hypothesis=parsed.get("root_cause_hypothesis", "Diagnosed by local LLM"),
-                    affected_files=parsed.get("affected_files", target_files),
-                    confidence_score=float(parsed.get("confidence_score", 0.85)),
-                    suggested_fix_summary=parsed.get("suggested_fix_summary", "Apply targeted bugfix"),
-                    reproduction_strategy=parsed.get("reproduction_strategy", defect.reproduction_command or "pytest"),
-                    risk_tier=risk_tier,
-                    requires_approval=requires_approval
-                )
-            except Exception as e:
-                logger.warning(f"Ollama diagnosis parse failed ({e}), falling back to deterministic heuristic.")
+        if subsystem == SubsystemType.HARDWARE_RESOURCES:
+            return RecoveryStrategyType.VRAM_PRESSURE_RELIEF, RepairRiskTier.LOW, False
 
-        # Deterministic heuristic fallback
+        if subsystem == SubsystemType.WORKER_LIFECYCLE:
+            return RecoveryStrategyType.WORKER_DAEMON_RESTART, RepairRiskTier.LOW, False
+
+        if subsystem == SubsystemType.TASK_WORKFLOW:
+            return RecoveryStrategyType.INTERRUPTED_TASK_RECOVERY, RepairRiskTier.LOW, False
+
+        return RecoveryStrategyType.CODE_PATCH_APPLICATION, RepairRiskTier.MEDIUM, True
+
+    async def diagnose(
+        self,
+        defect: DefectReport,
+        candidate_files: Optional[List[str]] = None
+    ) -> DiagnosisHypothesis:
+        """Diagnose root cause and recommend recovery strategy using memory playbooks or heuristic/LLM deduction."""
+        subsystem = defect.subsystem if defect.subsystem != SubsystemType.TASK_WORKFLOW else self.classify_subsystem(defect.error_type, defect.message, defect.component)
+        category = defect.failure_category if defect.failure_category != FailureCategory.TRANSIENT else self.classify_failure_category(defect.error_type, defect.message)
+        severity = self.classify_severity(category, defect.error_type)
+
+        fingerprint = f"{subsystem.value}:{category.value}"
+
+        # 1. Check Recovery Memory Playbooks (Fast-path memory match)
+        playbook = await self_healing_repo.get_playbook(fingerprint)
+        if playbook and playbook.success_count >= 1:
+            logger.info(f"Diagnosis matched verified recovery playbook [{fingerprint}] with {playbook.success_count} previous successes.")
+            return DiagnosisHypothesis(
+                defect_id=defect.defect_id,
+                subsystem=subsystem,
+                failure_category=category,
+                severity=severity,
+                root_cause_hypothesis=f"Recurring {category.value} failure in {subsystem.value} matching verified recovery playbook.",
+                recommended_strategy=playbook.verified_strategy,
+                affected_files=candidate_files or [],
+                confidence_score=0.98,
+                suggested_fix_summary=f"Execute verified playbook strategy: {playbook.verified_strategy.value}",
+                reproduction_strategy="Verify subsystem probe post-execution.",
+                risk_tier=RepairRiskTier.LOW,
+                requires_approval=False,
+                playbook_matched=True
+            )
+
+        # 2. Strategy Resolution
+        strategy, risk_tier, requires_approval = self.resolve_strategy(subsystem, category, defect.message)
+
+        root_cause = f"{category.value} fault in {subsystem.value}: {defect.message}"
+        fix_summary = f"Execute autonomous recovery procedure: {strategy.value}"
+
         return DiagnosisHypothesis(
             defect_id=defect.defect_id,
-            root_cause_hypothesis=f"Exception in {defect.component}: {defect.message}",
-            affected_files=target_files or [f"backend/app/{defect.component.replace('.', '/')}.py"],
-            confidence_score=0.80,
-            suggested_fix_summary=f"Fix {defect.error_type} in {defect.component}",
-            reproduction_strategy=defect.reproduction_command or f"pytest backend/tests -k {defect.component}",
+            subsystem=subsystem,
+            failure_category=category,
+            severity=severity,
+            root_cause_hypothesis=root_cause,
+            recommended_strategy=strategy,
+            affected_files=candidate_files or [],
+            confidence_score=0.90,
+            suggested_fix_summary=fix_summary,
+            reproduction_strategy="Execute physical verification probe on subsystem.",
             risk_tier=risk_tier,
-            requires_approval=requires_approval
+            requires_approval=requires_approval,
+            playbook_matched=False
         )
 
 
