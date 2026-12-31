@@ -53,6 +53,7 @@ import { getApiUrl } from '../../core/config/api-config';
     <div class="field-group">
       <label>Visual Style</label>
       <select [(ngModel)]="style">
+        <option value="threejs">🎥 Three.js Real Cinema (Depth + Shaders)</option>
         <option value="story">🎨 AI Story (SDXL-Turbo Scenes)</option>
         <option value="motion">✨ Motion UI (Gold Pill + Presenter)</option>
         <option value="blender">🧊 Blender 3D (Multi-Character)</option>
@@ -146,9 +147,9 @@ import { getApiUrl } from '../../core/config/api-config';
 })
 export class YouTubeStudioPageComponent implements OnInit, OnDestroy {
   topic = '';
-  genre = 'comedy';
-  lang = 'te';
-  style = 'story';
+  genre = 'motivation';
+  lang = 'en';
+  style = 'threejs';
   model = 'qwen3:8b';
 
   monitor = signal<any>(null);

@@ -32,9 +32,10 @@ _studio_lock = asyncio.Lock()
 
 class GenerateVideoRequest(BaseModel):
     topic: str
-    style: str = "story"     # story | motion | blender
+    style: str = "threejs"   # threejs | story | motion | blender
     lang: str = "en"         # en | te | hi
-    genre: str = "comedy"    # comedy | horror | story | mythology | motivation | finance | tech
+    genre: str = "motivation"
+    aspect: str = "9:16"
     model: str = "qwen3:8b"
     auto_upload: bool = False
 
@@ -116,7 +117,10 @@ async def generate_studio_video(req: GenerateVideoRequest):
             py_exe = os.path.join(ABHI_ROOT, ".venv", "Scripts", "python.exe")
             if not os.path.exists(py_exe):
                 py_exe = sys.executable
-            if req.style in ("story", "motion"):
+            if req.style == "threejs":
+                script = os.path.join(ABHI_ROOT, "three_studio", "cinema_director.py")
+                cmd = [py_exe, script, "--topic", req.topic, "--lang", req.lang, "--genre", req.genre, "--aspect", req.aspect, "--preset", "dynamic", "--model", req.model]
+            elif req.style in ("story", "motion"):
                 script = os.path.join(ABHI_ROOT, "motion_studio", "demo_studio.py")
                 cmd = [py_exe, script, "--topic", req.topic, "--style", req.style, "--lang", req.lang, "--genre", req.genre, "--model", req.model]
             else:
