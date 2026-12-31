@@ -14,6 +14,25 @@ export const routes: Routes = [
       )
   },
   {
+    path: 'blast',
+    loadComponent: () =>
+      import('./features/blast/blast-shell.component').then((m) => m.BlastShellComponent),
+    children: [
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      { path: 'dashboard', loadComponent: () => import('./features/blast/dashboard/dashboard.component').then((m) => m.DashboardComponent) },
+      { path: 'studio', loadComponent: () => import('./features/youtube-studio/youtube-studio-page.component').then((m) => m.YouTubeStudioPageComponent) },
+      { path: 'gallery', loadComponent: () => import('./features/video-gallery/video-gallery-page.component').then((m) => m.VideoGalleryPageComponent) },
+      { path: 'analytics', loadComponent: () => import('./features/blast/analytics/analytics.component').then((m) => m.AnalyticsComponent) },
+      { path: 'content-studio', loadComponent: () => import('./features/blast/content-studio/content-studio.component').then((m) => m.ContentStudioComponent) },
+      { path: 'calendar', loadComponent: () => import('./features/blast/content-calendar/content-calendar.component').then((m) => m.ContentCalendarComponent) },
+      { path: 'repurposing', loadComponent: () => import('./features/blast/repurposing/repurposing.component').then((m) => m.RepurposingComponent) },
+      { path: 'drive-videos', loadComponent: () => import('./features/blast/drive-videos/drive-videos.component').then((m) => m.DriveVideosComponent) },
+      { path: 'earnings', loadComponent: () => import('./features/blast/earnings/earnings.component').then((m) => m.EarningsComponent) },
+      { path: 'payouts', loadComponent: () => import('./features/blast/payouts/payouts.component').then((m) => m.PayoutsComponent) },
+      { path: 'settings', loadComponent: () => import('./features/blast/settings/settings.component').then((m) => m.SettingsComponent) },
+    ]
+  },
+  {
     path: 'youtube-dashboard',
     loadComponent: () =>
       import('./features/youtube-dashboard/youtube-dashboard-page.component').then(

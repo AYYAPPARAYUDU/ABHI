@@ -31,6 +31,18 @@ from backend.app.api.v1.conversations import router as conversations_router
 from backend.app.api.v1.architecture import router as architecture_router
 from backend.app.api.v1.youtube_studio import router as youtube_studio_router
 from backend.app.api.websockets.telemetry import router as ws_router
+
+# Load Blast legacy backend (.env.blast + routers) into sys.path
+import sys as _sys, os as _os
+_BLAST_LEGACY_DIR = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", "blast_legacy"))
+if _os.path.isdir(_BLAST_LEGACY_DIR):
+    if _BLAST_LEGACY_DIR not in _sys.path:
+        _sys.path.append(_BLAST_LEGACY_DIR)
+    try:
+        from dotenv import load_dotenv as _load_dotenv
+        _load_dotenv(_os.path.join(_BLAST_LEGACY_DIR, ".env.blast"), override=False)
+    except Exception:
+        pass
 from backend.app.core.config import settings
 from backend.app.core.logging import logger
 from backend.app.core.security import SecurityHeadersMiddleware
@@ -67,6 +79,11 @@ async def lifespan(app: FastAPI):
 
     # 1. Initialize SQLite database & WAL mode
     await init_db()
+    try:
+        from database import connect_to_mongodb
+        await connect_to_mongodb()
+    except Exception as _mongo_err:
+        logger.warning(f"Blast MongoDB init skipped: {_mongo_err}")
 
     # 2. Check Ollama connectivity
     ollama_ok = await ollama_client.is_healthy()
@@ -177,6 +194,34 @@ from backend.app.api.v1.auth import router as auth_router
 # Register API Routers
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(youtube_studio_router, prefix="/api/v1")
+
+# Mount real Blast YouTube Automation routers under /api/*
+try:
+    from routers import (
+        analytics_router as _b_analytics,
+        channel_router as _b_channel,
+        content_router as _b_content,
+        video_router as _b_video,
+        calendar_router as _b_calendar,
+        repurposing_router as _b_repurposing,
+        drive_pipeline_router as _b_drive,
+        pipeline_router as _b_pipeline,
+        auth_router as _b_auth,
+        notification_router as _b_notif,
+    )
+    app.include_router(_b_auth.router, prefix="/api/auth", tags=["Blast Auth"])
+    app.include_router(_b_analytics.router, prefix="/api/analytics", tags=["Blast Analytics"])
+    app.include_router(_b_channel.router, prefix="/api/channel", tags=["Blast Channel"])
+    app.include_router(_b_content.router, prefix="/api/content", tags=["Blast Content"])
+    app.include_router(_b_video.router, prefix="/api/videos", tags=["Blast Videos"])
+    app.include_router(_b_calendar.router, prefix="/api/calendar", tags=["Blast Calendar"])
+    app.include_router(_b_repurposing.router, prefix="/api/repurpose", tags=["Blast Repurpose"])
+    app.include_router(_b_drive.router, prefix="/api/drive-pipeline", tags=["Blast Drive"])
+    app.include_router(_b_pipeline.router, prefix="/api/pipeline", tags=["Blast Pipeline"])
+    app.include_router(_b_notif.router, prefix="/api/notifications", tags=["Blast Notifications"])
+    logger.info("Mounted all real Blast YouTube routers under /api/*")
+except Exception as _blast_err:
+    logger.warning(f"Blast legacy router mount warning: {_blast_err}")
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(intelligence_router, prefix="/api/v1")
 app.include_router(automation_router, prefix="/api/v1")

@@ -35,6 +35,34 @@
     </div>
   </header>
 
+  <!-- 1b. Live Hardware Telemetry Strip ABOVE Main Wallpaper Container -->
+  <section class="top-hw-strip font-monospace" aria-label="Live Hardware Telemetry">
+    <div class="hw-mini-card">
+      <span class="hw-k">CPU ({{ cpuCores() }}C)</span>
+      <strong class="hw-v text-crimson">{{ cpuPercent() }}%</strong>
+      <div class="hw-bar"><div class="hw-fill fill-crimson" [style.width.%]="cpuPercent()"></div></div>
+      <span class="hw-s">{{ cpuFreq() }} MHz · {{ systemProcesses() }} PIDs</span>
+    </div>
+    <div class="hw-mini-card">
+      <span class="hw-k">DDR5 RAM</span>
+      <strong class="hw-v text-celadon">{{ ramPercent() }}%</strong>
+      <div class="hw-bar"><div class="hw-fill fill-celadon" [style.width.%]="ramPercent()"></div></div>
+      <span class="hw-s">{{ ramUsedGb() }} / {{ ramTotalGb() }} GB</span>
+    </div>
+    <div class="hw-mini-card">
+      <span class="hw-k">{{ gpuName() }}</span>
+      <strong class="hw-v text-emerald">{{ gpuUtil() }}% · {{ gpuTemp() }}°C</strong>
+      <div class="hw-bar"><div class="hw-fill fill-emerald" [style.width.%]="gpuUtil()"></div></div>
+      <span class="hw-s">{{ (gpuVramFreeMb() / 1024).toFixed(1) }} GB VRAM Free</span>
+    </div>
+    <div class="hw-mini-card">
+      <span class="hw-k">NVMe SSD</span>
+      <strong class="hw-v text-amber">{{ diskPercent() }}%</strong>
+      <div class="hw-bar"><div class="hw-fill fill-amber" [style.width.%]="diskPercent()"></div></div>
+      <span class="hw-s">{{ diskUsedGb() }} / {{ diskTotalGb() }} GB</span>
+    </div>
+  </section>
+
   <!-- 2. Grand Panoramic Artwork Theater Stage with Integrated Sovereign Automation Chat -->
   <section class="home-artwork-theater" role="banner" aria-label="Crimson Serenity Sovereign Vista">
     <!-- Authentic Ukiyo-e Serenity Artwork Backdrop -->
@@ -59,12 +87,12 @@
         <span class="theater-hud-chip chip-gpu">GPU: NVIDIA RTX 5050 ACCELERATED</span>
         <span class="theater-hud-chip chip-location">NARASARAOPET · 16.23°N 80.05°E</span>
         <a
-          routerLink="/youtube-studio"
+          routerLink="/blast"
           class="theater-hud-chip"
           style="background: linear-gradient(135deg, #ef4444, #f59e0b); color: #fff; text-decoration: none; font-weight: 700; cursor: pointer;"
-          title="Open Integrated YouTube Studio & Live 3D Monitor"
+          title="Open Integrated Blast YouTube Studio"
         >
-          📺 YOUTUBE STUDIO
+          📺 BLAST STUDIO
         </a>
       </div>
     </div>
@@ -126,91 +154,5 @@
         {{ latestJarvisMessage() || 'Mission Matrix Synapsed · 10 Autonomous Specialist Nodes Online · Ready for natural language directive.' }}
       </p>
     </div>
-  </section>
-
-  <!-- 3. Sovereign Information Triad: Laptop Hardware Specs, LLM Neural Architecture & System Ledger -->
-  <section class="home-information-triad" aria-label="Laptop Specifications and LLM Architecture">
-
-    <!-- Card 1: Details of Laptop (Physical Hardware Specs & Telemetry) -->
-    <div class="info-card hardware-card font-monospace">
-      <div class="card-header-bar">
-        <div class="header-title-group">
-          <span class="card-pip emerald"></span>
-          <span class="card-headline">LAPTOP HARDWARE SPECIFICATIONS & TELEMETRY</span>
-        </div>
-        <span class="card-tag emerald">100% PSUtil VERIFIED</span>
-      </div>
-
-      <div class="laptop-specs-grid">
-        <div class="spec-row">
-          <span class="spec-label">WORKSTATION HOST:</span>
-          <span class="spec-value text-emerald">Windows 11 Pro 64-bit Workstation</span>
-        </div>
-        <div class="spec-row">
-          <span class="spec-label">CPU ARCHITECTURE:</span>
-          <span class="spec-value text-crimson">{{ cpuCores() }} Logical Cores @ {{ cpuFreq() }} MHz</span>
-        </div>
-        <div class="spec-row">
-          <span class="spec-label">DEDICATED GRAPHICS:</span>
-          <span class="spec-value text-emerald">{{ gpuName() }}</span>
-        </div>
-        <div class="spec-row">
-          <span class="spec-label">GPU THERMAL INDEX:</span>
-          <span class="spec-value text-amber">{{ gpuTemp() }}°C (Optimal Core Thermal Index)</span>
-        </div>
-      </div>
-
-      <!-- Real-Time Hardware Telemetry Gauges -->
-      <div class="hardware-gauges-stack">
-        <!-- CPU Gauge -->
-        <div class="gauge-block">
-          <div class="gauge-header">
-            <span class="gauge-title">CPU UTILIZATION ({{ cpuCores() }} CORES)</span>
-            <span class="gauge-reading text-crimson">{{ cpuPercent() }}%</span>
-          </div>
-          <div class="gauge-track">
-            <div class="gauge-fill fill-crimson" [style.width.%]="cpuPercent()"></div>
-          </div>
-          <span class="gauge-sub">{{ systemProcesses() }} OBSERVED Win32 PIDs · 0% CONTENTION</span>
-        </div>
-
-        <!-- DDR5 RAM Gauge -->
-        <div class="gauge-block">
-          <div class="gauge-header">
-            <span class="gauge-title">DDR5 SYSTEM RAM</span>
-            <span class="gauge-reading text-celadon">{{ ramPercent() }}%</span>
-          </div>
-          <div class="gauge-track">
-            <div class="gauge-fill fill-celadon" [style.width.%]="ramPercent()"></div>
-          </div>
-          <span class="gauge-sub">{{ ramUsedGb() }} GB USED / {{ ramTotalGb() }} GB INSTALLED</span>
-        </div>
-
-        <!-- GPU VRAM Gauge -->
-        <div class="gauge-block">
-          <div class="gauge-header">
-            <span class="gauge-title">RTX 5050 VRAM</span>
-            <span class="gauge-reading text-emerald">{{ gpuUtil() }}%</span>
-          </div>
-          <div class="gauge-track">
-            <div class="gauge-fill fill-emerald" [style.width.%]="gpuUtil()"></div>
-          </div>
-          <span class="gauge-sub">{{ (gpuVramFreeMb() / 1024).toFixed(1) }} GB VRAM FREE · {{ (gpuVramUsedMb() / 1024).toFixed(1) }} GB ALLOCATED</span>
-        </div>
-
-        <!-- NVMe SSD Gauge -->
-        <div class="gauge-block">
-          <div class="gauge-header">
-            <span class="gauge-title">NVMe SOLID STATE DRIVE</span>
-            <span class="gauge-reading text-amber">{{ diskPercent() }}%</span>
-          </div>
-          <div class="gauge-track">
-            <div class="gauge-fill fill-amber" [style.width.%]="diskPercent()"></div>
-          </div>
-          <span class="gauge-sub">{{ diskUsedGb() }} GB USED / {{ diskTotalGb() }} GB CAPACITY</span>
-        </div>
-      </div>
-    </div>
-
   </section>
 </div>

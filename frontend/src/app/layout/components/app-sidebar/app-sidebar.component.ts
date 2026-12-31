@@ -36,11 +36,7 @@ export class AppSidebarComponent {
       category: 'WORKSPACE',
       items: [
         { route: '/home', label: 'Home', icon: '🖥️' },
-        { route: '/youtube-dashboard', label: 'Blast Dashboard', icon: '📊' },
-        { route: '/youtube-studio', label: 'YouTube Studio', icon: '📺' },
-        { route: '/video-gallery', label: 'Video Gallery', icon: '🎬' },
-        { route: '/youtube-analytics', label: 'YT Analytics', icon: '📈' },
-        { route: '/youtube-hub', label: 'Content & Clips', icon: '✍️' },
+        { route: '/blast', label: 'Blast Studio', icon: '📺' },
         { route: '/core', label: 'Arc Core', icon: '🌀' },
         { route: '/workspace', label: 'Workspace', icon: '🛰️' }
       ]

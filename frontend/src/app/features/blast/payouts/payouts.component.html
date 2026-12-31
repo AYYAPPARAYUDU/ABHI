@@ -1,0 +1,106 @@
+<div class="payouts">
+  <!-- Header -->
+  <div class="payouts__header ag-animate-fade">
+    <div>
+      <h1 class="page-title ag-gradient-text">Payouts & Withdrawals</h1>
+      <p class="page-subtitle">Manage your earnings and request payments</p>
+    </div>
+  </div>
+
+  <div class="payouts__grid">
+    <!-- Left Column: Rules & History -->
+    <div class="payouts__col">
+      <!-- Available Balance Card -->
+      <ag-glass-card title="Available Balance" subtitle="Funds ready for withdrawal" class="ag-animate-slide ag-stagger-1 balance-card">
+        <div class="balance-amount">
+          <span class="balance-amount__usd">{{'$'}}{{ availableBalance | number:'1.2-2' }}</span>
+          <span class="balance-amount__inr">₹{{ availableBalance * 83.5 | number:'1.0-0' }}</span>
+        </div>
+      </ag-glass-card>
+
+      <!-- Rules -->
+      <ag-glass-card title="Important Rules" subtitle="Please read before requesting" class="ag-animate-slide ag-stagger-2">
+        <ul class="rules-list">
+          <li *ngFor="let rule of rules" class="rules-list__item">
+            <div class="rules-list__icon" [style.color]="rule.color">
+              <i class="fas {{ rule.icon }}"></i>
+            </div>
+            <div class="rules-list__text">{{ rule.text }}</div>
+          </li>
+        </ul>
+      </ag-glass-card>
+
+      <!-- History -->
+      <ag-glass-card title="Recent Requests" subtitle="Your withdrawal history" class="ag-animate-slide ag-stagger-3 history-card">
+        <div class="payout-list">
+          <div class="payout-item" *ngFor="let p of earningsService.payouts()" [class.payout-item--pending]="p.status === 'pending'">
+            <div class="payout-item__icon" [class]="'payout-item__icon--' + p.status">
+              <i class="fas" [ngClass]="p.status === 'paid' ? 'fa-check-circle' : p.status === 'processing' ? 'fa-spinner fa-spin' : 'fa-clock'"></i>
+            </div>
+            <div class="payout-item__info">
+              <span class="payout-item__ref">{{ p.reference }}</span>
+              <span class="payout-item__method">{{ p.method }} · {{ p.date }}</span>
+            </div>
+            <div class="payout-item__amounts">
+              <span class="payout-item__usd">{{'$'}}{{ p.amount | number:'1.2-2' }}</span>
+              <span class="payout-item__inr">₹{{ p.amountINR | number:'1.0-0' }}</span>
+            </div>
+            <ag-status-pill [status]="p.status" [showDot]="true"></ag-status-pill>
+          </div>
+          
+          <div class="empty-state" *ngIf="earningsService.payouts().length === 0">
+            <i class="fas fa-file-invoice-dollar"></i>
+            <p>No payout history found.</p>
+          </div>
+        </div>
+      </ag-glass-card>
+    </div>
+
+    <!-- Right Column: Request Form -->
+    <div class="payouts__col">
+      <ag-glass-card title="Request Payout" subtitle="Apply for withdrawal" class="ag-animate-slide ag-stagger-4 form-card">
+        
+        <div class="ag-alert ag-alert-error" *ngIf="errorMessage">
+          <i class="fas fa-exclamation-triangle"></i> {{ errorMessage }}
+        </div>
+        
+        <div class="ag-alert ag-alert-success" *ngIf="successMessage">
+          <i class="fas fa-check-circle"></i> {{ successMessage }}
+        </div>
+
+        <form class="payout-form" (ngSubmit)="submitPayout()">
+          <div class="form-group">
+            <label class="form-label">Withdrawal Amount (USD)</label>
+            <div class="input-with-icon">
+              <i class="fas fa-dollar-sign"></i>
+              <input type="number" class="ag-input" [(ngModel)]="withdrawalAmount" name="amount" placeholder="100.00" min="100" max="10000" step="0.01" [disabled]="isSubmitting">
+            </div>
+            <span class="form-hint" *ngIf="withdrawalAmount">≈ ₹{{ (withdrawalAmount * 83.5) | number:'1.0-0' }} INR</span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Payout Method</label>
+            <div class="method-selector">
+              <label class="method-option" [class.active]="payoutMethod === 'bank_transfer'">
+                <input type="radio" name="method" [(ngModel)]="payoutMethod" value="bank_transfer" [disabled]="isSubmitting">
+                <i class="fas fa-university"></i>
+                <span>Bank Transfer</span>
+              </label>
+              <label class="method-option" [class.active]="payoutMethod === 'paypal'">
+                <input type="radio" name="method" [(ngModel)]="payoutMethod" value="paypal" [disabled]="isSubmitting">
+                <i class="fab fa-paypal"></i>
+                <span>PayPal</span>
+              </label>
+            </div>
+          </div>
+
+          <button type="submit" class="ag-btn ag-btn-primary submit-btn" [disabled]="isSubmitting || !withdrawalAmount">
+            <i class="fas fa-spinner fa-spin" *ngIf="isSubmitting"></i>
+            <i class="fas fa-paper-plane" *ngIf="!isSubmitting"></i>
+            {{ isSubmitting ? 'Processing...' : 'Submit Request' }}
+          </button>
+        </form>
+      </ag-glass-card>
+    </div>
+  </div>
+</div>

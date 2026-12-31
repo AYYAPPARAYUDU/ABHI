@@ -1,0 +1,99 @@
+.content-studio {
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--ag-spacing-xl);
+    flex-wrap: wrap;
+    gap: var(--ag-spacing-md);
+  }
+  &__layout {
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: var(--ag-spacing-lg);
+    align-items: start;
+  }
+}
+
+.page-title {
+  font-family: var(--ag-font-display);
+  font-size: 1.8rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--ag-text-primary), var(--ag-accent-primary));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.page-subtitle { color: var(--ag-text-muted); font-size: 0.9rem; margin-top: 4px; }
+
+.topic-filters { display: flex; gap: 6px; margin-bottom: var(--ag-spacing-md); }
+.filter-btn {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--ag-border-subtle);
+  color: var(--ag-text-muted);
+  padding: 5px 12px;
+  border-radius: var(--ag-radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--ag-transition-fast);
+  &.active { background: var(--ag-accent-primary); color: #0a0a0f; border-color: var(--ag-accent-primary); }
+  &:hover:not(.active) { background: rgba(255,255,255,0.08); color: var(--ag-text-primary); }
+}
+
+.topic-list { display: flex; flex-direction: column; gap: 8px; max-height: 600px; overflow-y: auto; }
+.topic-card {
+  display: flex; gap: 12px; padding: 14px; border-radius: var(--ag-radius-md);
+  border: 1px solid var(--ag-border-subtle); cursor: pointer; transition: all var(--ag-transition-fast);
+  &:hover { border-color: var(--ag-border-active); background: rgba(255,255,255,0.02); }
+  &--selected { border-color: var(--ag-accent-primary); background: rgba(0, 229, 195, 0.05); }
+  &__score {
+    width: 42px; height: 42px; border-radius: 50%; background: rgba(161,161,181,0.1);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem;
+    color: var(--ag-text-muted); flex-shrink: 0;
+    &--high { background: rgba(0, 229, 195, 0.15); color: var(--ag-accent-primary); }
+  }
+  &__content { flex: 1; min-width: 0; }
+  &__title { font-size: 0.85rem; font-weight: 500; display: block; line-height: 1.4; }
+  &__meta { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  &__source { font-size: 0.72rem; color: var(--ag-text-muted); i { margin-right: 4px; } }
+  &__tags { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; .ag-badge { font-size: 0.6rem; } }
+}
+
+.script-meta {
+  margin-bottom: var(--ag-spacing-xl);
+  h3, h4 { font-size: 0.9rem; margin-bottom: 8px; color: var(--ag-text-secondary); margin-top: 16px; }
+}
+.title-option {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+  border-radius: var(--ag-radius-md); margin-bottom: 6px;
+  background: rgba(255,255,255,0.02); border: 1px solid var(--ag-border-subtle);
+  input { accent-color: var(--ag-accent-primary); }
+  label { font-size: 0.85rem; cursor: pointer; }
+}
+
+.script-outline {
+  margin-bottom: var(--ag-spacing-xl);
+  h3 { font-size: 0.9rem; margin-bottom: 12px; color: var(--ag-text-secondary); }
+}
+.outline-section {
+  margin-bottom: 14px; padding: 14px; border-radius: var(--ag-radius-md);
+  background: rgba(255,255,255,0.02); border-left: 3px solid var(--ag-accent-primary);
+  &__header { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+  &__time { font-family: var(--ag-font-mono); font-size: 0.75rem; color: var(--ag-accent-primary); }
+  &__name { font-weight: 600; font-size: 0.85rem; }
+  &__content { font-size: 0.82rem; color: var(--ag-text-secondary); line-height: 1.5; }
+}
+
+.script-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.empty-state {
+  text-align: center; padding: 60px 20px;
+  i { font-size: 3rem; color: var(--ag-text-muted); margin-bottom: 16px; display: block; }
+  h3 { font-size: 1.1rem; margin-bottom: 8px; }
+  p { color: var(--ag-text-muted); font-size: 0.85rem; }
+}
+
+@media (max-width: 1024px) {
+  .content-studio__layout { grid-template-columns: 1fr; }
+}
