@@ -35,6 +35,13 @@ export const routes: Routes = [
       )
   },
   {
+    path: 'youtube-hub',
+    loadComponent: () =>
+      import('./features/youtube-hub/youtube-hub-page.component').then(
+        (m) => m.YouTubeHubPageComponent
+      )
+  },
+  {
     path: 'core',
     loadComponent: () =>
       import('./features/core/pages/core-page/core-page.component').then(
