@@ -29,6 +29,7 @@ from backend.app.api.v1.analytics import router as analytics_router
 from backend.app.api.v1.swarm import router as swarm_router
 from backend.app.api.v1.conversations import router as conversations_router
 from backend.app.api.v1.architecture import router as architecture_router
+from backend.app.api.v1.youtube_studio import router as youtube_studio_router
 from backend.app.api.websockets.telemetry import router as ws_router
 from backend.app.core.config import settings
 from backend.app.core.logging import logger
@@ -175,6 +176,7 @@ from backend.app.api.v1.auth import router as auth_router
 
 # Register API Routers
 app.include_router(health_router, prefix="/api/v1")
+app.include_router(youtube_studio_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(intelligence_router, prefix="/api/v1")
 app.include_router(automation_router, prefix="/api/v1")

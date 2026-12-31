@@ -36,6 +36,8 @@ export class AppSidebarComponent {
       category: 'WORKSPACE',
       items: [
         { route: '/home', label: 'Home', icon: '🖥️' },
+        { route: '/youtube-studio', label: 'YouTube Studio', icon: '📺' },
+        { route: '/video-gallery', label: 'Video Gallery', icon: '🎬' },
         { route: '/core', label: 'Arc Core', icon: '🌀' },
         { route: '/workspace', label: 'Workspace', icon: '🛰️' }
       ]

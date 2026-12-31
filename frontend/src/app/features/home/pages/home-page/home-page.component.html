@@ -58,6 +58,14 @@
         <span class="theater-hud-chip chip-model">LLM: {{ activeModelName() }} (Ollama)</span>
         <span class="theater-hud-chip chip-gpu">GPU: NVIDIA RTX 5050 ACCELERATED</span>
         <span class="theater-hud-chip chip-location">NARASARAOPET · 16.23°N 80.05°E</span>
+        <a
+          routerLink="/youtube-studio"
+          class="theater-hud-chip"
+          style="background: linear-gradient(135deg, #ef4444, #f59e0b); color: #fff; text-decoration: none; font-weight: 700; cursor: pointer;"
+          title="Open Integrated YouTube Studio & Live 3D Monitor"
+        >
+          📺 YOUTUBE STUDIO
+        </a>
       </div>
     </div>
 
@@ -201,112 +209,6 @@
           </div>
           <span class="gauge-sub">{{ diskUsedGb() }} GB USED / {{ diskTotalGb() }} GB CAPACITY</span>
         </div>
-      </div>
-    </div>
-
-    <!-- Card 2: LLM Architecture & Local Neural Engine Details -->
-    <div class="info-card llm-card font-monospace">
-      <div class="card-header-bar">
-        <div class="header-title-group">
-          <span class="card-pip crimson"></span>
-          <span class="card-headline">LLM NEURAL ENGINE & LOCAL INFERENCE</span>
-        </div>
-        <span class="card-tag crimson">0 CLOUD LEAK</span>
-      </div>
-
-      <div class="llm-details-stack">
-        <div class="detail-row">
-          <span class="detail-key">ACTIVE LLM MODEL:</span>
-          <span class="detail-val text-crimson">{{ activeModelName() }} (Local Ollama Engine)</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-key">INFERENCE ACCELERATION:</span>
-          <span class="detail-val text-emerald">NVIDIA RTX 5050 Tensor Cores</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-key">PRIVACY BOUNDARY:</span>
-          <span class="detail-val text-emerald">100% Offline Local-First · 0 Outbound Cloud Telemetry</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-key">AST SECURITY SHIELD:</span>
-          <span class="detail-val text-celadon">Active · Python AST Syntax Tree Verified</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-key">PERSISTENCE STORE:</span>
-          <span class="detail-val">SQLite WAL + Vector LanceDB Embeddings</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-key">OPERATIONAL REVISION:</span>
-          <span class="detail-val text-celadon">STAGE-B v2.6 SOVEREIGN AUTONOMOUS</span>
-        </div>
-
-        <!-- Cognitive Engine Status -->
-        <div class="cognitive-detail-box">
-          <span class="box-kicker">REAL-TIME COGNITIVE ARCHITECTURE:</span>
-          <p class="box-desc">
-            All 10 specialist agents are locally synapsed. Commands dispatched through the automation chat directly automate Windows OS through native Win32 adapters and verify dual-state observed processes before task completion.
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Card 3: Sovereign Information & Operational Ledger -->
-    <div class="info-card ledger-card font-monospace">
-      <div class="card-header-bar">
-        <div class="header-title-group">
-          <span class="card-pip gold"></span>
-          <span class="card-headline">SOVEREIGN INFORMATION & LEDGER</span>
-        </div>
-        <span class="card-tag gold">SBI AUDITED</span>
-      </div>
-
-      <div class="ledger-content-stack">
-        <!-- Sovereign Treasury Balance -->
-        <div class="treasury-display-box">
-          <span class="treasury-eyebrow">SBI SOVEREIGN RESERVE LEDGER</span>
-          <div class="treasury-amount-row">
-            <span class="cur-glyph">₹</span>
-            <span class="cur-figures">1,248,500</span>
-            <span class="cur-currency">INR</span>
-          </div>
-          <span class="treasury-audit-proof">● Physical Ledger Audited · 12 Leases Active</span>
-        </div>
-
-        <!-- System Geolocation & Uptime -->
-        <div class="info-meta-list">
-          <div class="meta-row">
-            <span class="meta-label">WORKSTATION LOCATION:</span>
-            <span class="meta-val text-celadon">Narasaraopet · AP · 16.23°N 80.05°E</span>
-          </div>
-          <div class="meta-row">
-            <span class="meta-label">SYSTEM UPTIME:</span>
-            <span class="meta-val text-emerald">{{ systemUptime() }}</span>
-          </div>
-          <div class="meta-row">
-            <span class="meta-label">OPERATING LOOP:</span>
-            <span class="meta-val text-emerald">Continuous 1.0 Hz (Nominal)</span>
-          </div>
-          <div class="meta-row">
-            <span class="meta-label">SELF-HEALING ENGINE:</span>
-            <span class="meta-val text-emerald">Active & Physical Verified</span>
-          </div>
-        </div>
-
-        <!-- Recent Completed Tasks (Historical Genuine Evidence) -->
-        @if (historicalTasksList().length > 0) {
-          <div class="completed-executions-box">
-            <span class="executions-kicker">RECENT VERIFIED EXECUTIONS:</span>
-            <div class="executions-list">
-              @for (ht of historicalTasksList().slice(0, 3); track ht.taskId) {
-                <div class="execution-row">
-                  <span class="execution-badge">● {{ ht.state }}</span>
-                  <span class="execution-goal">{{ ht.goal }}</span>
-                  <span class="execution-dur">{{ ht.durationMs ? (ht.durationMs / 1000).toFixed(1) + 's' : '' }}</span>
-                </div>
-              }
-            </div>
-          </div>
-        }
       </div>
     </div>
 

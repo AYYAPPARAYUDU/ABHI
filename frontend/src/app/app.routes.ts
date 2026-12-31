@@ -14,6 +14,20 @@ export const routes: Routes = [
       )
   },
   {
+    path: 'youtube-studio',
+    loadComponent: () =>
+      import('./features/youtube-studio/youtube-studio-page.component').then(
+        (m) => m.YouTubeStudioPageComponent
+      )
+  },
+  {
+    path: 'video-gallery',
+    loadComponent: () =>
+      import('./features/video-gallery/video-gallery-page.component').then(
+        (m) => m.VideoGalleryPageComponent
+      )
+  },
+  {
     path: 'core',
     loadComponent: () =>
       import('./features/core/pages/core-page/core-page.component').then(
