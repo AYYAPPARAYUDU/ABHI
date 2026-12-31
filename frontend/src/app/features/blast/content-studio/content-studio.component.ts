@@ -216,7 +216,7 @@ export class ContentStudioComponent {
   }
 
   refresh(): void {
-    this.contentSvc.loadRealData();
+    this.contentSvc.loadRealData(true);
   }
 
   generateScript(topic: string): void {

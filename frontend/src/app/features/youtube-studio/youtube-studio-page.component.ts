@@ -160,6 +160,7 @@ export class YouTubeStudioPageComponent implements OnInit, OnDestroy {
   isGenerating = signal<boolean>(false);
 
   private timer: any;
+  private pollTick = 0;
 
   constructor(private http: HttpClient) {}
 
@@ -167,7 +168,14 @@ export class YouTubeStudioPageComponent implements OnInit, OnDestroy {
     this.refreshMonitor();
     this.loadReferences();
     this.loadAnalytics();
-    this.timer = setInterval(() => this.refreshMonitor(), 2500);
+    // Poll every 2.5s only while generating; slow to 15s when idle & skip if tab hidden
+    this.timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      this.pollTick++;
+      if (this.isGenerating() || this.pollTick % 6 === 0) {
+        this.refreshMonitor();
+      }
+    }, 2500);
   }
 
   ngOnDestroy(): void {

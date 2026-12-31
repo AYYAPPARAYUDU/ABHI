@@ -167,5 +167,5 @@ export class AnalyticsComponent {
     return data.map((v,i) => `${(i/(data.length-1))*500},${150-(v/max)*140}`).join(' ');
   }
 
-  refresh() { this.analyticsSvc.loadAll(); }
+  refresh() { this.analyticsSvc.loadAll(true); }
 }

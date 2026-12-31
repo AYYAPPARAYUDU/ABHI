@@ -22,6 +22,9 @@ from database import get_db_optional
 logger = logging.getLogger("blast.content")
 router = APIRouter()
 
+_TOPICS_CACHE: dict = {"ts": 0.0, "data": None, "source": "cache"}
+TOPICS_CACHE_TTL = 1800  # 30 minutes
+
 
 @router.get("/videos")
 async def get_recent_videos(request: Request):
@@ -51,12 +54,18 @@ async def get_video_details(video_id: str, request: Request):
 
 @router.get("/topics")
 @limiter.limit(AI_GENERATION_LIMIT)
-async def get_trending_topics(request: Request):
-    """AI-powered trending topics. Tries real YouTube trending API first, then AI fallback."""
+async def get_trending_topics(request: Request, force: bool = False):
+    """AI-powered trending topics with 30-min cache so UI loads in <5ms."""
+    import time as _t
+    now = _t.time()
+    if not force and _TOPICS_CACHE["data"] and (now - _TOPICS_CACHE["ts"]) < TOPICS_CACHE_TTL:
+        return {"success": True, "data": _TOPICS_CACHE["data"], "source": _TOPICS_CACHE["source"]}
+
     # Try real YouTube trending first
     try:
         real_trends = await YouTubeService.get_trending_topics()
         if real_trends:
+            _TOPICS_CACHE.update({"ts": now, "data": real_trends, "source": "youtube_api"})
             return {"success": True, "data": real_trends, "source": "youtube_api"}
     except Exception as e:
         logger.warning(f"[Content] YouTube trending failed, using AI fallback: {e}")
@@ -82,6 +91,7 @@ Return ONLY a JSON array (no markdown, no code fences):
         text = await LLMService.generate_content(prompt)
         clean = LLMService.strip_json_fences(text)
         topics = json.loads(clean)
+        _TOPICS_CACHE.update({"ts": now, "data": topics, "source": "ai_generated"})
         return {"success": True, "data": topics, "source": "ai_generated"}
     except json.JSONDecodeError as e:
         logger.warning(f"[Content] JSON parse error in topics: {e}")

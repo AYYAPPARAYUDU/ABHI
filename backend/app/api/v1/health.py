@@ -1,5 +1,6 @@
 """System Health, Diagnostics & Observability API."""
 
+import asyncio
 import shutil
 import time
 from typing import Any, Dict
@@ -12,21 +13,28 @@ from backend.app.services.memory.database import engine
 
 router = APIRouter(prefix="/health", tags=["Health & Diagnostics"])
 
+_TELEMETRY_PIDS_CACHE: tuple = (0.0, 0)
+_HEALTH_CACHE: tuple = (0.0, None)
+
 
 @router.get("/system-telemetry", response_model=Dict[str, Any])
 async def get_system_telemetry() -> Dict[str, Any]:
     """Return real-time physical Windows hardware metrics for the Era AI HUD."""
-    cpu_pct = psutil.cpu_percent(interval=0.05)
+    global _TELEMETRY_PIDS_CACHE
+    now = time.time()
+    cpu_pct = psutil.cpu_percent(interval=None)
     mem = psutil.virtual_memory()
     disk = psutil.disk_usage("C:")
-    pids_count = len(psutil.pids())
+    if now - _TELEMETRY_PIDS_CACHE[0] > 8.0 or _TELEMETRY_PIDS_CACHE[1] == 0:
+        _TELEMETRY_PIDS_CACHE = (now, len(psutil.pids()))
+    pids_count = _TELEMETRY_PIDS_CACHE[1]
     boot_time = psutil.boot_time()
-    uptime_seconds = int(time.time() - boot_time)
+    uptime_seconds = int(now - boot_time)
 
-    # Query real physical hardware metrics via hardware_engine
+    # Offload hardware discovery to worker thread so event loop never stalls
     from backend.app.runtime.resources.hardware import hardware_engine
     try:
-        hw = hardware_engine.discover_inventory()
+        hw = await asyncio.to_thread(hardware_engine.discover_inventory)
         gpu_temp = hw.gpu_temperature_c if hw.gpu_detected else 44.0
         gpu_util = hw.gpu_utilization_percent if hw.gpu_detected else round(cpu_pct * 0.8 + 8.0, 1)
         gpu_name = hw.gpu_model if hw.gpu_detected else "NVIDIA GeForce RTX 5050 Laptop GPU"
@@ -292,25 +300,49 @@ async def get_live_weather(lat: float = 16.2997, lng: float = 80.4573) -> Dict[s
 
 
 @router.get("", response_model=Dict[str, Any])
-async def check_health():
-    """Comprehensive system health and subsystem diagnostic check."""
-    # 1. Check SQLite Database
-    db_status = "unhealthy"
-    try:
-        async with engine.connect() as conn:
-            result = await conn.execute(text("SELECT 1;"))
-            if result.scalar() == 1:
-                db_status = "healthy"
-    except Exception as e:
-        db_status = f"unhealthy: {str(e)}"
+async def check_health(force: bool = False):
+    """Comprehensive system health and subsystem diagnostic check (cached 15s, concurrent probes)."""
+    global _HEALTH_CACHE
+    now = time.time()
+    if not force and _HEALTH_CACHE[1] is not None and (now - _HEALTH_CACHE[0]) < 15.0:
+        return _HEALTH_CACHE[1]
 
-    # 2. Check LLM Engine (ABHI Native Standalone Core)
-    from backend.app.services.llm.abhi_llm import abhi_llm
-    llm_healthy = await abhi_llm.is_healthy()
-    models = await abhi_llm.list_models()
-    models_available = [m.name for m in models]
+    async def _check_db():
+        try:
+            async with engine.connect() as conn:
+                result = await conn.execute(text("SELECT 1;"))
+                return "healthy" if result.scalar() == 1 else "unhealthy"
+        except Exception as e:
+            return f"unhealthy: {str(e)}"
 
-    # 3. Check Disk Storage Headroom
+    async def _check_llm():
+        from backend.app.services.llm.abhi_llm import abhi_llm
+        healthy = await asyncio.wait_for(abhi_llm.is_healthy(), timeout=2.0)
+        models = await asyncio.wait_for(abhi_llm.list_models(), timeout=2.0)
+        return healthy, [m.name for m in models]
+
+    async def _check_mobile():
+        try:
+            from backend.app.automation.mobile.adb_controller import adb_controller
+            devices = await asyncio.wait_for(adb_controller.list_devices(), timeout=1.5)
+            return f"connected ({len(devices)} device)" if devices else "ready (listening)"
+        except Exception:
+            return "unavailable"
+
+    db_res, llm_res, mobile_res = await asyncio.gather(
+        _check_db(),
+        _check_llm(),
+        _check_mobile(),
+        return_exceptions=True,
+    )
+
+    db_status = db_res if isinstance(db_res, str) else f"unhealthy: {db_res}"
+    if isinstance(llm_res, tuple):
+        llm_healthy, models_available = llm_res
+    else:
+        llm_healthy, models_available = False, []
+    mobile_status = mobile_res if isinstance(mobile_res, str) else "unavailable"
+
     storage_info = {}
     try:
         total, used, free = shutil.disk_usage(settings.DATABASE_DIR)
@@ -323,18 +355,8 @@ async def check_health():
     except Exception:
         storage_info = {"status": "unknown"}
 
-    # 4. Check Mobile ADB Bridge
-    mobile_status = "offline"
-    try:
-        from backend.app.automation.mobile.adb_controller import adb_controller
-        devices = await adb_controller.list_devices()
-        mobile_status = f"connected ({len(devices)} device)" if devices else "ready (listening)"
-    except Exception:
-        mobile_status = "unavailable"
-
     overall_status = "healthy" if (db_status == "healthy" and llm_healthy) else "degraded"
-
-    return {
+    payload = {
         "status": overall_status,
         "environment": settings.APP_ENV,
         "subsystems": {
@@ -348,3 +370,5 @@ async def check_health():
             "storage": storage_info
         }
     }
+    _HEALTH_CACHE = (now, payload)
+    return payload

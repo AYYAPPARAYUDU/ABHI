@@ -834,11 +834,15 @@ export class HomePageComponent implements OnInit, OnDestroy, AfterViewInit {
     }, 4500);
 
     this.fetchLiveThoughts();
-    this.thoughtFetchIntervalId = setInterval(() => this.fetchLiveThoughts(), 5000);
+    this.thoughtFetchIntervalId = setInterval(() => {
+      if (!document.hidden) this.fetchLiveThoughts();
+    }, 10000);
 
     // Initialize Era AI HUD services (Real Telemetry, Clock, Weather, Geolocation, SBI Treasury)
     this.pollHardwareTelemetry();
-    this.telemetryTimer = setInterval(() => this.pollHardwareTelemetry(), 3500);
+    this.telemetryTimer = setInterval(() => {
+      if (!document.hidden) this.pollHardwareTelemetry();
+    }, 8000);
 
     this.updateClockAndWeather();
     this.clockTimer = setInterval(() => this.updateClockAndWeather(), 1000);
@@ -849,7 +853,9 @@ export class HomePageComponent implements OnInit, OnDestroy, AfterViewInit {
     // Operational Landing Page: Conversations & Real-Time Tasks
     this.fetchConversations();
     this.fetchTasks();
-    this.tasksTimer = setInterval(() => this.fetchTasks(), 4000);
+    this.tasksTimer = setInterval(() => {
+      if (!document.hidden) this.fetchTasks();
+    }, 8000);
   }
 
   private async fetchSituationalBriefing(): Promise<void> {

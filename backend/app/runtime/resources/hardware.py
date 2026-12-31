@@ -38,11 +38,12 @@ class HardwareDiscoveryEngine:
         self._cached_inventory: Optional[HardwareInventory] = None
         self._cached_profile: Optional[HardwareProfile] = None
         self._last_discovery_time: float = 0.0
+        self._npu_probed: Optional[tuple] = None
 
     def discover_inventory(self, force_refresh: bool = False) -> HardwareInventory:
         """Query host system and GPUs to construct a fresh HardwareInventory snapshot."""
         now = time.time()
-        if not force_refresh and self._cached_inventory and (now - self._last_discovery_time < 5.0):
+        if not force_refresh and self._cached_inventory and (now - self._last_discovery_time < 8.0):
             return self._cached_inventory
 
         inventory = HardwareInventory(
@@ -53,12 +54,12 @@ class HardwareDiscoveryEngine:
             provenance=DataProvenance.MEASURED,
         )
 
-        # 1. CPU & RAM Discovery via psutil
+        # 1. CPU & RAM Discovery via psutil (non-blocking interval=None)
         try:
             import psutil
             inventory.cpu_physical_cores = psutil.cpu_count(logical=False) or 8
             inventory.cpu_logical_cores = psutil.cpu_count(logical=True) or 16
-            inventory.cpu_utilization_percent = psutil.cpu_percent(interval=0.1)
+            inventory.cpu_utilization_percent = psutil.cpu_percent(interval=None)
 
             mem = psutil.virtual_memory()
             inventory.ram_total_mb = round(mem.total / (1024 * 1024), 1)
@@ -116,31 +117,35 @@ class HardwareDiscoveryEngine:
             else:
                 inventory.gpu_detected = False
 
-        # 3. NPU Capability & Runtime Evaluation
-        # Inspect for usable NPU execution providers (e.g., DirectML, OpenVINO, QNN, RyzenAI)
-        npu_usable = False
-        npu_detected = False
-        try:
-            # Check Windows device or ONNX Runtime providers
-            import onnxruntime as ort
-            providers = ort.get_available_providers()
-            if "QNNExecutionProvider" in providers or "VitisAIExecutionProvider" in providers:
-                npu_detected = True
-                npu_usable = True
-                inventory.npu_runtime_support = "ONNX_RUNTIME_NPU_PROVIDER"
-            elif "DmlExecutionProvider" in providers:
-                # DirectML detected - check if NPU device is mapped
-                npu_detected = True
-                inventory.npu_runtime_support = "DIRECTML_AVAILABLE_GPU_PRIORITY"
-        except Exception:
-            pass
+        # 3. NPU Capability & Runtime Evaluation (cached once per process)
+        if self._npu_probed is not None:
+            npu_detected, npu_usable, npu_runtime = self._npu_probed
+        else:
+            npu_usable = False
+            npu_detected = False
+            npu_runtime = "NONE_AVAILABLE"
+            try:
+                import onnxruntime as ort
+                providers = ort.get_available_providers()
+                if "QNNExecutionProvider" in providers or "VitisAIExecutionProvider" in providers:
+                    npu_detected = True
+                    npu_usable = True
+                    npu_runtime = "ONNX_RUNTIME_NPU_PROVIDER"
+                elif "DmlExecutionProvider" in providers:
+                    npu_detected = True
+                    npu_runtime = "DIRECTML_AVAILABLE_GPU_PRIORITY"
+            except Exception:
+                pass
+            self._npu_probed = (npu_detected, npu_usable, npu_runtime)
 
         if npu_usable:
             inventory.npu_present = True
             inventory.npu_status = NpuStatus.USABLE
+            inventory.npu_runtime_support = npu_runtime
         elif npu_detected:
             inventory.npu_present = True
             inventory.npu_status = NpuStatus.DETECTED
+            inventory.npu_runtime_support = npu_runtime
         else:
             inventory.npu_present = False
             inventory.npu_status = NpuStatus.UNSUPPORTED

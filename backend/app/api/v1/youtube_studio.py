@@ -28,6 +28,8 @@ GENRE_QUERIES = {
 }
 
 _studio_lock = asyncio.Lock()
+_gpu_cache: dict = {"ts": 0.0, "data": {"name": "RTX 5050", "util_pct": 0, "vram_used_mb": 0, "vram_total_mb": 8151, "temp_c": 0}}
+_videos_cache: dict = {"ts": 0.0, "mtime": 0.0, "items": None}
 
 
 class GenerateVideoRequest(BaseModel):
@@ -50,20 +52,24 @@ async def get_studio_monitor():
         except Exception:
             pass
 
-    gpu = {"name": "RTX 5050", "util_pct": 0, "vram_used_mb": 0, "vram_total_mb": 8151, "temp_c": 0}
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            "nvidia-smi",
-            "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
-            "--format=csv,noheader,nounits",
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-        )
-        out, _ = await asyncio.wait_for(proc.communicate(), timeout=3)
-        parts = [p.strip() for p in out.decode(errors="ignore").strip().splitlines()[0].split(",")]
-        if len(parts) >= 5:
-            gpu = {"name": parts[0], "util_pct": int(parts[1]), "vram_used_mb": int(parts[2]), "vram_total_mb": int(parts[3]), "temp_c": int(parts[4])}
-    except Exception:
-        pass
+    import time as _t
+    now = _t.time()
+    gpu = _gpu_cache["data"]
+    if now - _gpu_cache["ts"] > 3.0:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "nvidia-smi",
+                "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
+                "--format=csv,noheader,nounits",
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            )
+            out, _ = await asyncio.wait_for(proc.communicate(), timeout=2)
+            parts = [p.strip() for p in out.decode(errors="ignore").strip().splitlines()[0].split(",")]
+            if len(parts) >= 5:
+                gpu = {"name": parts[0], "util_pct": int(parts[1]), "vram_used_mb": int(parts[2]), "vram_total_mb": int(parts[3]), "temp_c": int(parts[4])}
+                _gpu_cache.update({"ts": now, "data": gpu})
+        except Exception:
+            pass
 
     has_preview = os.path.exists(os.path.join(VIDEOS_DIR, "latest_preview.png"))
     return {"success": True, "monitor": monitor, "gpu": gpu, "has_preview": has_preview, "is_running": _studio_lock.locked()}
@@ -136,9 +142,18 @@ async def generate_studio_video(req: GenerateVideoRequest):
 
 @router.get("/videos")
 async def list_generated_videos():
-    items = []
+    import time as _t
     if not os.path.isdir(VIDEOS_DIR):
-        return {"success": True, "videos": items}
+        return {"success": True, "videos": []}
+    now = _t.time()
+    try:
+        dir_mtime = os.path.getmtime(VIDEOS_DIR)
+    except Exception:
+        dir_mtime = 0.0
+    if _videos_cache["items"] is not None and _videos_cache["mtime"] == dir_mtime and (now - _videos_cache["ts"]) < 10.0:
+        return {"success": True, "videos": _videos_cache["items"]}
+
+    items = []
 
     for entry in sorted(os.listdir(VIDEOS_DIR), reverse=True):
         full_dir = os.path.join(VIDEOS_DIR, entry)
@@ -177,6 +192,7 @@ async def list_generated_videos():
             "video_url": f"/api/v1/youtube-studio/videos/{entry}/stream",
             "thumb_url": f"/api/v1/youtube-studio/videos/{entry}/thumb" if thumb_exists else None,
         })
+    _videos_cache.update({"ts": now, "mtime": dir_mtime, "items": items})
     return {"success": True, "videos": items}
 
 

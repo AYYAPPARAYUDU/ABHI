@@ -10,12 +10,18 @@ export class ContentService {
   error = signal<string>('');
 
   private apiUrl = environment.apiUrl;
+  private lastLoadedAt = 0;
 
   constructor(private http: HttpClient) {
     this.loadRealData();
   }
 
-  loadRealData(): void {
+  loadRealData(force: boolean = false): void {
+    const now = Date.now();
+    if (!force && this.videos().length > 0 && (now - this.lastLoadedAt) < 60000) {
+      return;
+    }
+    this.lastLoadedAt = now;
     this.loading.set(true);
     this.loadVideos();
     this.loadTopics();

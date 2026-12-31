@@ -14,12 +14,18 @@ export class AnalyticsService {
   error = signal<string>('');
 
   private apiUrl = environment.apiUrl;
+  private lastLoadedAt = 0;
 
   constructor(private http: HttpClient) {
     this.loadAll();
   }
 
-  loadAll(): void {
+  loadAll(force: boolean = false): void {
+    const now = Date.now();
+    if (!force && this.channelStats() && (now - this.lastLoadedAt) < 45000) {
+      return;
+    }
+    this.lastLoadedAt = now;
     this.loading.set(true);
     this.loadOverview();
     this.loadDailyViews();

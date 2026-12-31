@@ -19,12 +19,18 @@ export class EarningsService {
 
   private USD_TO_INR = 83.5;
   private apiUrl = environment.apiUrl;
+  private lastLoadedAt = 0;
 
   constructor(private http: HttpClient) {
     this.loadRealData();
   }
 
-  loadRealData(): void {
+  loadRealData(force: boolean = false): void {
+    const now = Date.now();
+    if (!force && this.videoEarnings().length > 0 && (now - this.lastLoadedAt) < 60000) {
+      return;
+    }
+    this.lastLoadedAt = now;
     this.loading.set(true);
     this.error.set('');
 

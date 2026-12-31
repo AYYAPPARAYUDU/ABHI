@@ -16,9 +16,20 @@ CHANNEL_ID = os.getenv("YOUTUBE_CHANNEL_ID", "")
 UPLOADS_PLAYLIST = os.getenv("YOUTUBE_UPLOADS_PLAYLIST", "")
 BASE_URL = "https://www.googleapis.com/youtube/v3"
 
-# Simple TTL cache
+# Simple TTL cache & pooled persistent HTTP client
 _cache: dict = {}
-CACHE_TTL = 300  # 5 minutes
+CACHE_TTL = 600  # 10 minutes
+_shared_client: Optional[httpx.AsyncClient] = None
+
+
+def _get_client() -> httpx.AsyncClient:
+    global _shared_client
+    if _shared_client is None or _shared_client.is_closed:
+        _shared_client = httpx.AsyncClient(
+            timeout=6.0,
+            limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+        )
+    return _shared_client
 
 
 def _cached(key: str, ttl: int = CACHE_TTL):
@@ -44,38 +55,38 @@ class YouTubeService:
             return cached
 
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.get(
-                    f"{BASE_URL}/channels",
-                    params={
-                        "part": "statistics,snippet,brandingSettings",
-                        "id": CHANNEL_ID,
-                        "key": YOUTUBE_API_KEY,
-                    }
-                )
-                data = resp.json()
-
-                if "items" not in data or not data["items"]:
-                    return YouTubeService._fallback_channel_stats()
-
-                item = data["items"][0]
-                stats = item.get("statistics", {})
-                snippet = item.get("snippet", {})
-
-                result = {
+            client = _get_client()
+            resp = await client.get(
+                f"{BASE_URL}/channels",
+                params={
+                    "part": "statistics,snippet,brandingSettings",
                     "id": CHANNEL_ID,
-                    "title": snippet.get("title", "BLAST"),
-                    "handle": "@BLAST.5",
-                    "description": snippet.get("description", ""),
-                    "thumbnail": snippet.get("thumbnails", {}).get("high", {}).get("url", ""),
-                    "subscriberCount": int(stats.get("subscriberCount", 85400)),
-                    "viewCount": int(stats.get("viewCount", 1254300)),
-                    "videoCount": int(stats.get("videoCount", 142)),
-                    "hiddenSubscriberCount": stats.get("hiddenSubscriberCount", False),
-                    "publishedAt": snippet.get("publishedAt", ""),
+                    "key": YOUTUBE_API_KEY,
                 }
-                _set_cache("channel_stats", result)
-                return result
+            )
+            data = resp.json()
+
+            if "items" not in data or not data["items"]:
+                return YouTubeService._fallback_channel_stats()
+
+            item = data["items"][0]
+            stats = item.get("statistics", {})
+            snippet = item.get("snippet", {})
+
+            result = {
+                "id": CHANNEL_ID,
+                "title": snippet.get("title", "BLAST"),
+                "handle": "@BLAST.5",
+                "description": snippet.get("description", ""),
+                "thumbnail": snippet.get("thumbnails", {}).get("high", {}).get("url", ""),
+                "subscriberCount": int(stats.get("subscriberCount", 85400)),
+                "viewCount": int(stats.get("viewCount", 1254300)),
+                "videoCount": int(stats.get("videoCount", 142)),
+                "hiddenSubscriberCount": stats.get("hiddenSubscriberCount", False),
+                "publishedAt": snippet.get("publishedAt", ""),
+            }
+            _set_cache("channel_stats", result)
+            return result
 
         except Exception as e:
             print(f"[YouTubeService] Error fetching channel stats: {e}")
@@ -105,57 +116,57 @@ class YouTubeService:
             return cached
 
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                # Get playlist items (uploads)
-                resp = await client.get(
-                    f"{BASE_URL}/playlistItems",
-                    params={
-                        "part": "snippet,contentDetails",
-                        "playlistId": UPLOADS_PLAYLIST,
-                        "maxResults": max_results,
-                        "key": YOUTUBE_API_KEY,
-                    }
-                )
-                data = resp.json()
+            client = _get_client()
+            # Get playlist items (uploads)
+            resp = await client.get(
+                f"{BASE_URL}/playlistItems",
+                params={
+                    "part": "snippet,contentDetails",
+                    "playlistId": UPLOADS_PLAYLIST,
+                    "maxResults": max_results,
+                    "key": YOUTUBE_API_KEY,
+                }
+            )
+            data = resp.json()
 
-                if "items" not in data or not data["items"]:
-                    return YouTubeService._fallback_videos()
+            if "items" not in data or not data["items"]:
+                return YouTubeService._fallback_videos()
 
-                video_ids = [
-                    item["contentDetails"]["videoId"]
-                    for item in data["items"]
-                ]
+            video_ids = [
+                item["contentDetails"]["videoId"]
+                for item in data["items"]
+            ]
 
-                # Get video statistics
-                stats_resp = await client.get(
-                    f"{BASE_URL}/videos",
-                    params={
-                        "part": "statistics,snippet,contentDetails",
-                        "id": ",".join(video_ids),
-                        "key": YOUTUBE_API_KEY,
-                    }
-                )
-                stats_data = stats_resp.json()
+            # Get video statistics
+            stats_resp = await client.get(
+                f"{BASE_URL}/videos",
+                params={
+                    "part": "statistics,snippet,contentDetails",
+                    "id": ",".join(video_ids),
+                    "key": YOUTUBE_API_KEY,
+                }
+            )
+            stats_data = stats_resp.json()
 
-                videos = []
-                for item in stats_data.get("items", []):
-                    snip = item.get("snippet", {})
-                    stats = item.get("statistics", {})
-                    videos.append({
-                        "id": item["id"],
-                        "title": snip.get("title", "Untitled"),
-                        "description": snip.get("description", ""),
-                        "thumbnail": snip.get("thumbnails", {}).get("high", {}).get("url", ""),
-                        "publishedAt": snip.get("publishedAt", ""),
-                        "views": int(stats.get("viewCount", 0)),
-                        "likes": int(stats.get("likeCount", 0)),
-                        "comments": int(stats.get("commentCount", 0)),
-                        "status": "published",
-                        "url": f"https://youtube.com/watch?v={item['id']}",
-                    })
+            videos = []
+            for item in stats_data.get("items", []):
+                snip = item.get("snippet", {})
+                stats = item.get("statistics", {})
+                videos.append({
+                    "id": item["id"],
+                    "title": snip.get("title", "Untitled"),
+                    "description": snip.get("description", ""),
+                    "thumbnail": snip.get("thumbnails", {}).get("high", {}).get("url", ""),
+                    "publishedAt": snip.get("publishedAt", ""),
+                    "views": int(stats.get("viewCount", 0)),
+                    "likes": int(stats.get("likeCount", 0)),
+                    "comments": int(stats.get("commentCount", 0)),
+                    "status": "published",
+                    "url": f"https://youtube.com/watch?v={item['id']}",
+                })
 
-                _set_cache(cache_key, videos)
-                return videos
+            _set_cache(cache_key, videos)
+            return videos
 
         except Exception as e:
             print(f"[YouTubeService] Error fetching videos: {e}")
@@ -211,41 +222,41 @@ class YouTubeService:
             return cached
 
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.get(
-                    f"{BASE_URL}/videos",
-                    params={
-                        "part": "snippet,statistics",
-                        "chart": "mostPopular",
-                        "regionCode": region,
-                        "videoCategoryId": "28",  # Science & Technology
-                        "maxResults": max_results,
-                        "key": YOUTUBE_API_KEY,
-                    },
-                )
-                data = resp.json()
+            client = _get_client()
+            resp = await client.get(
+                f"{BASE_URL}/videos",
+                params={
+                    "part": "snippet,statistics",
+                    "chart": "mostPopular",
+                    "regionCode": region,
+                    "videoCategoryId": "28",  # Science & Technology
+                    "maxResults": max_results,
+                    "key": YOUTUBE_API_KEY,
+                },
+            )
+            data = resp.json()
 
-                if "items" not in data or not data["items"]:
-                    return []
+            if "items" not in data or not data["items"]:
+                return []
 
-                topics = []
-                for item in data["items"]:
-                    snip = item.get("snippet", {})
-                    stats = item.get("statistics", {})
-                    views = int(stats.get("viewCount", 0))
-                    views_str = f"{views // 1000}K" if views < 1_000_000 else f"{views // 1_000_000}M"
-                    topics.append({
-                        "title": snip.get("title", "")[:80],
-                        "score": min(100, 60 + (views // 50000)),
-                        "keywords": snip.get("tags", [])[:5] if snip.get("tags") else [snip.get("title", "").split()[0]],
-                        "status": "hot" if views > 500000 else "trending",
-                        "reason": f"Currently trending in India with {views_str} views",
-                        "estimated_views": views_str,
-                        "source": "youtube_api",
-                    })
+            topics = []
+            for item in data["items"]:
+                snip = item.get("snippet", {})
+                stats = item.get("statistics", {})
+                views = int(stats.get("viewCount", 0))
+                views_str = f"{views // 1000}K" if views < 1_000_000 else f"{views // 1_000_000}M"
+                topics.append({
+                    "title": snip.get("title", "")[:80],
+                    "score": min(100, 60 + (views // 50000)),
+                    "keywords": snip.get("tags", [])[:5] if snip.get("tags") else [snip.get("title", "").split()[0]],
+                    "status": "hot" if views > 500000 else "trending",
+                    "reason": f"Currently trending in India with {views_str} views",
+                    "estimated_views": views_str,
+                    "source": "youtube_api",
+                })
 
-                _set_cache(cache_key, topics)
-                return topics
+            _set_cache(cache_key, topics)
+            return topics
 
         except Exception as e:
             print(f"[YouTubeService] Error fetching trending topics: {e}")

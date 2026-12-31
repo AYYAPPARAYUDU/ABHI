@@ -35,7 +35,7 @@ import { AnalyticsService } from './services/analytics.service';
           <span class="mini-pill"><i class="fas fa-film text-warning"></i> {{ (s.videoCount || 0) | number }} videos</span>
         </div>
       }
-      <button type="button" class="blast-hdr-btn" (click)="analyticsSvc.loadAll()" title="Sync Live YouTube Data">
+      <button type="button" class="blast-hdr-btn" (click)="analyticsSvc.loadAll(true)" title="Sync Live YouTube Data">
         <i class="fas fa-sync-alt"></i>
         <span>Sync</span>
       </button>
