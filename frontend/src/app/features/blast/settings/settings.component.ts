@@ -106,10 +106,8 @@ import { GlassCardComponent } from '../shared/components/glass-card/glass-card.c
     </div>
   `,
   styles: [`
-    .settings {
-      &__header { margin-bottom: var(--ag-spacing-xl); }
-      &__grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--ag-spacing-lg); align-items: start; }
-    }
+    .settings__header { margin-bottom: var(--ag-spacing-xl); }
+    .settings__grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--ag-spacing-lg); align-items: start; }
     .page-title {
       font-family: var(--ag-font-display); font-size: 1.8rem; font-weight: 700;
       background: linear-gradient(135deg, var(--ag-text-primary), var(--ag-accent-primary));
@@ -119,12 +117,13 @@ import { GlassCardComponent } from '../shared/components/glass-card/glass-card.c
 
     .connection-status {
       display: flex; align-items: center; gap: 14px; padding: 14px;
-      border-radius: var(--ag-radius-md); background: rgba(16,185,129,0.05);
-      border: 1px solid rgba(16,185,129,0.15); margin-bottom: var(--ag-spacing-lg);
-      &__icon { font-size: 1.5rem; &.connected { color: #10b981; } }
-      &__label { font-size: 0.78rem; color: var(--ag-text-muted); display: block; }
-      &__value { font-weight: 600; font-size: 0.95rem; }
+      border-radius: var(--ag-radius-md); background: rgba(16,185,129,0.08);
+      border: 1px solid rgba(16,185,129,0.22); margin-bottom: var(--ag-spacing-lg);
     }
+    .connection-status__icon { font-size: 1.5rem; }
+    .connection-status__icon.connected { color: #10b981; }
+    .connection-status__label { font-size: 0.78rem; color: var(--ag-text-muted); display: block; }
+    .connection-status__value { font-weight: 600; font-size: 0.95rem; color: var(--ag-text-primary); }
 
     .settings-form { display: flex; flex-direction: column; gap: 10px; }
     .settings-label { font-size: 0.8rem; font-weight: 600; color: var(--ag-text-secondary); margin-top: 8px; }
@@ -133,24 +132,24 @@ import { GlassCardComponent } from '../shared/components/glass-card/glass-card.c
     .toggle-row {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
       padding: 10px 12px; border-radius: var(--ag-radius-md);
-      background: rgba(255,255,255,0.02); border: 1px solid var(--ag-border-subtle);
-      span { font-size: 0.82rem; color: var(--ag-text-secondary); }
+      background: rgba(255,255,255,0.03); border: 1px solid var(--ag-border-subtle);
     }
-    .toggle {
-      position: relative; width: 44px; height: 24px; flex-shrink: 0;
-      input { display: none; }
-      &__slider {
-        position: absolute; inset: 0; border-radius: 12px; background: var(--ag-bg-secondary);
-        border: 1px solid var(--ag-border-default); cursor: pointer; transition: all 0.3s;
-        &::before {
-          content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px;
-          border-radius: 50%; background: var(--ag-text-muted); transition: all 0.3s;
-        }
-      }
-      input:checked + &__slider {
-        background: var(--ag-accent-primary); border-color: var(--ag-accent-primary);
-        &::before { transform: translateX(20px); background: #0a0a0f; }
-      }
+    .toggle-row span { font-size: 0.82rem; color: var(--ag-text-secondary); }
+    .toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+    .toggle input { display: none; }
+    .toggle__slider {
+      position: absolute; inset: 0; border-radius: 12px; background: var(--ag-bg-secondary);
+      border: 1px solid var(--ag-border-default); cursor: pointer; transition: all 0.3s;
+    }
+    .toggle__slider::before {
+      content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px;
+      border-radius: 50%; background: var(--ag-text-muted); transition: all 0.3s;
+    }
+    .toggle input:checked + .toggle__slider {
+      background: var(--ag-accent-primary); border-color: var(--ag-accent-primary);
+    }
+    .toggle input:checked + .toggle__slider::before {
+      transform: translateX(20px); background: #0a0a0f;
     }
 
     @media (max-width: 1024px) { .settings__grid { grid-template-columns: 1fr; } }

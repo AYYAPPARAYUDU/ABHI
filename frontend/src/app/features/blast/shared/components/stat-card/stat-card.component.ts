@@ -47,87 +47,70 @@ import { KpiData } from '../../../models/interfaces';
       position: relative;
       overflow: hidden;
       transition: all var(--ag-transition-normal);
-
-      &::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 3px;
-        height: 100%;
-        background: var(--accent);
-        border-radius: 0 3px 3px 0;
-      }
-
-      &:hover {
-        border-color: rgba(255,255,255,0.12);
-        transform: translateY(-2px);
-        box-shadow: 0 0 25px color-mix(in srgb, var(--accent) 20%, transparent);
-      }
-
-      &__icon {
-        width: 44px;
-        height: 44px;
-        border-radius: var(--ag-radius-md);
-        background: color-mix(in srgb, var(--accent) 12%, transparent);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--accent);
-        font-size: 1.1rem;
-        flex-shrink: 0;
-      }
-
-      &__content {
-        flex: 1;
-        min-width: 0;
-      }
-
-      &__label {
-        font-size: 0.78rem;
-        color: var(--ag-text-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        font-weight: 500;
-      }
-
-      &__value {
-        font-family: var(--ag-font-display);
-        font-size: 1.75rem;
-        font-weight: 700;
-        color: var(--ag-text-primary);
-        line-height: 1.2;
-        margin: 4px 0;
-      }
-
-      &__change {
-        font-size: 0.78rem;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-
-        &--up { color: var(--ag-accent-success); }
-        &--down { color: var(--ag-accent-error); }
-
-        i { font-size: 0.65rem; }
-      }
-
-      &__period {
-        color: var(--ag-text-muted);
-        font-weight: 400;
-        margin-left: 4px;
-      }
-
-      &__sparkline {
-        width: 80px;
-        height: 30px;
-        flex-shrink: 0;
-        align-self: flex-end;
-        opacity: 0.8;
-        svg { width: 100%; height: 100%; }
-      }
     }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 100%;
+      background: var(--accent);
+      border-radius: 0 3px 3px 0;
+    }
+    .stat-card:hover {
+      border-color: rgba(255,255,255,0.16);
+      transform: translateY(-2px);
+      box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 20%, transparent);
+    }
+    .stat-card__icon {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--ag-radius-md);
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+    .stat-card__content { flex: 1; min-width: 0; }
+    .stat-card__label {
+      font-size: 0.76rem;
+      color: var(--ag-text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+    .stat-card__value {
+      font-family: var(--ag-font-display);
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: var(--ag-text-primary);
+      line-height: 1.2;
+      margin: 4px 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-card__change {
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .stat-card__change--up { color: var(--ag-accent-success); }
+    .stat-card__change--down { color: var(--ag-accent-error); }
+    .stat-card__change i { font-size: 0.65rem; }
+    .stat-card__period { color: var(--ag-text-muted); font-weight: 400; margin-left: 4px; }
+    .stat-card__sparkline {
+      width: 80px;
+      height: 30px;
+      flex-shrink: 0;
+      align-self: flex-end;
+      opacity: 0.85;
+    }
+    .stat-card__sparkline svg { width: 100%; height: 100%; }
   `]
 })
 export class StatCardComponent implements OnInit {

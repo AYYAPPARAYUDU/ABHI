@@ -1444,3 +1444,230 @@ footer,
 
 
 
+
+/* ==========================================================================
+   7. BLAST STUDIO (--ag-*) DESIGN TOKEN BRIDGE & UTILITY CLASSES
+   Maps Blast components seamlessly to ABHI's native theme tokens.
+   ========================================================================== */
+:root {
+  --ag-bg-deep: var(--bg-primary, #0b1116);
+  --ag-bg-primary: var(--bg-primary, #0b1116);
+  --ag-bg-secondary: var(--surface-inset, rgba(15, 23, 35, 0.85));
+  --ag-bg-surface: var(--surface-raised, rgba(19, 29, 44, 0.88));
+  --ag-bg-elevated: var(--surface-raised, rgba(24, 36, 54, 0.94));
+  --ag-glass-bg: var(--abhi-surface, rgba(16, 24, 38, 0.82));
+  --ag-glass-border: var(--border-subtle, rgba(255, 255, 255, 0.1));
+  --ag-glass-blur: 18px;
+  --ag-border-default: var(--border-subtle, rgba(255, 255, 255, 0.1));
+  --ag-border-subtle: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  --ag-border-active: var(--accent-primary, #00e5c3);
+
+  --ag-text: var(--text-primary, #f5f7f4);
+  --ag-text-primary: var(--text-primary, #f5f7f4);
+  --ag-text-secondary: var(--text-secondary, #cbd5e1);
+  --ag-text-muted: var(--text-muted, #94a3b8);
+
+  --ag-accent-primary: var(--accent-primary, #00e5c3);
+  --ag-accent-secondary: #7c3aed;
+  --ag-accent-tertiary: #06b6d4;
+  --ag-accent-pink: #ec4899;
+  --ag-accent-gold: #fbbf24;
+  --ag-accent-success: var(--success, #10b981);
+  --ag-accent-warning: #f59e0b;
+  --ag-accent-error: #ef4444;
+  --ag-accent-info: #3b82f6;
+
+  --ag-glow-primary: rgba(0, 229, 195, 0.28);
+  --ag-glow-secondary: rgba(124, 58, 237, 0.28);
+  --ag-glow-gold: rgba(251, 191, 36, 0.28);
+  --ag-shadow-lg: var(--abhi-raised-shadow, 0 12px 32px rgba(0, 0, 0, 0.45));
+  --ag-shadow-glow: 0 10px 30px rgba(0, 0, 0, 0.38), 0 0 22px rgba(0, 229, 195, 0.14);
+
+  --ag-font-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ag-font-display: 'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --ag-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --ag-radius-sm: 8px;
+  --ag-radius-md: 12px;
+  --ag-radius-lg: 16px;
+  --ag-radius-pill: 999px;
+
+  --ag-spacing-sm: 8px;
+  --ag-spacing-md: 14px;
+  --ag-spacing-lg: 20px;
+  --ag-spacing-xl: 28px;
+
+  --ag-transition-fast: 0.18s ease;
+  --ag-transition-normal: 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ag-glass {
+  background: var(--ag-glass-bg);
+  backdrop-filter: blur(var(--ag-glass-blur));
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur));
+  border: 1px solid var(--ag-glass-border);
+  border-radius: var(--ag-radius-lg);
+}
+
+.ag-glass-card {
+  background: var(--ag-glass-bg);
+  backdrop-filter: blur(var(--ag-glass-blur));
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur));
+  border: 1px solid var(--ag-glass-border);
+  border-radius: var(--ag-radius-lg);
+  padding: var(--ag-spacing-lg);
+  transition: all var(--ag-transition-normal);
+  position: relative;
+  overflow: hidden;
+}
+
+.ag-glass-card:hover {
+  border-color: var(--ag-border-active);
+  box-shadow: var(--ag-shadow-glow);
+}
+
+.ag-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--ag-radius-md);
+  font-family: var(--ag-font-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--ag-transition-fast);
+  text-decoration: none;
+}
+
+.ag-btn-primary {
+  background: linear-gradient(135deg, var(--ag-accent-primary), var(--ag-accent-tertiary));
+  color: #061014;
+}
+
+.ag-btn-primary:hover {
+  box-shadow: 0 0 22px var(--ag-glow-primary);
+  transform: translateY(-1px);
+}
+
+.ag-btn-secondary {
+  background: rgba(124, 58, 237, 0.18);
+  color: #c4b5fd;
+  border-color: rgba(124, 58, 237, 0.35);
+}
+
+.ag-btn-ghost {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ag-text-secondary);
+  border-color: var(--ag-border-default);
+}
+
+.ag-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--ag-text-primary);
+  border-color: var(--ag-border-active);
+}
+
+.ag-btn-danger {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.ag-btn-gold {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(249, 115, 22, 0.16));
+  color: var(--ag-accent-gold);
+  border-color: rgba(251, 191, 36, 0.38);
+}
+
+.ag-btn-gold:hover {
+  box-shadow: 0 0 18px var(--ag-glow-gold);
+  transform: translateY(-1px);
+}
+
+.ag-input,
+.ag-select,
+.ag-textarea {
+  background: var(--ag-bg-secondary);
+  border: 1px solid var(--ag-border-default);
+  border-radius: var(--ag-radius-md);
+  color: var(--ag-text-primary);
+  padding: 10px 14px;
+  font-family: var(--ag-font-primary);
+  font-size: 0.88rem;
+  outline: none;
+  width: 100%;
+  transition: all var(--ag-transition-fast);
+}
+
+.ag-input:focus,
+.ag-select:focus,
+.ag-textarea:focus {
+  border-color: var(--ag-accent-primary);
+  box-shadow: 0 0 0 3px var(--ag-glow-primary);
+}
+
+.ag-textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.ag-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--ag-radius-pill);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.ag-badge-success { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.28); }
+.ag-badge-warning { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.28); }
+.ag-badge-error { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.28); }
+.ag-badge-info { background: rgba(59, 130, 246, 0.16); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.28); }
+.ag-badge-accent { background: rgba(0, 229, 195, 0.16); color: #00e5c3; border: 1px solid rgba(0, 229, 195, 0.28); }
+.ag-badge-pink { background: rgba(236, 72, 153, 0.16); color: #f472b6; border: 1px solid rgba(236, 72, 153, 0.28); }
+.ag-badge-gold { background: rgba(251, 191, 36, 0.16); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.28); }
+
+.ag-flex { display: flex; align-items: center; }
+.ag-flex-between { display: flex; align-items: center; justify-content: space-between; }
+.ag-flex-col { display: flex; flex-direction: column; }
+.ag-gap-sm { gap: var(--ag-spacing-sm); }
+.ag-gap-md { gap: var(--ag-spacing-md); }
+.ag-gap-lg { gap: var(--ag-spacing-lg); }
+
+.ag-grid { display: grid; gap: var(--ag-spacing-lg); }
+.ag-grid-2 { grid-template-columns: repeat(2, 1fr); }
+.ag-grid-3 { grid-template-columns: repeat(3, 1fr); }
+.ag-grid-4 { grid-template-columns: repeat(4, 1fr); }
+
+.ag-gradient-text {
+  background: linear-gradient(135deg, var(--ag-accent-primary), #38bdf8, #a78bfa);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.ag-animate-fade { animation: ag-fade-in 0.35s ease-out both; }
+.ag-animate-slide { animation: ag-slide-up 0.4s ease-out both; }
+.ag-animate-scale { animation: ag-scale-in 0.3s ease-out both; }
+
+.ag-stagger-1 { animation-delay: 0.04s; }
+.ag-stagger-2 { animation-delay: 0.08s; }
+.ag-stagger-3 { animation-delay: 0.12s; }
+.ag-stagger-4 { animation-delay: 0.16s; }
+.ag-stagger-5 { animation-delay: 0.2s; }
+
+@keyframes ag-fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes ag-slide-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes ag-scale-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+@keyframes ag-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.65; transform: scale(1.06); } }
+@keyframes ag-pulse-glow { 0%, 100% { box-shadow: 0 0 8px var(--ag-glow-primary); } 50% { box-shadow: 0 0 22px var(--ag-glow-primary); } }
+@keyframes ag-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+
+@media (max-width: 1200px) { .ag-grid-4 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 768px) { .ag-grid-4, .ag-grid-3, .ag-grid-2 { grid-template-columns: 1fr; } }
+@keyframes ag-waveform { 0%, 100% { height: 4px; } 50% { height: 20px; } }

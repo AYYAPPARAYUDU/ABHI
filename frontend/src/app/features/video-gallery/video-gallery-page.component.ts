@@ -16,7 +16,7 @@ import { getApiUrl } from '../../core/config/api-config';
       <p>Preview, inspect scripts & SEO, or delete generated reels in one place</p>
     </div>
     <div class="actions">
-      <a routerLink="/youtube-studio" class="btn-primary">+ Create New Video</a>
+      <a routerLink="/blast/studio" class="btn-primary">+ Create New Video</a>
       <button class="btn-secondary" (click)="loadVideos()">↻ Refresh</button>
     </div>
   </header>
@@ -77,15 +77,15 @@ import { getApiUrl } from '../../core/config/api-config';
 </div>
   `,
   styles: [`
-    .gallery-wrap { padding: 24px; color: #f8fafc; }
+    .gallery-wrap { padding: 0; color: var(--text-primary, #f8fafc); }
     .gallery-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
-    .gallery-head h1 { margin: 0; font-size: 1.35rem; }
-    .gallery-head p { margin: 4px 0 0; color: #94a3b8; font-size: 0.85rem; }
+    .gallery-head h1 { margin: 0; font-size: 1.4rem; font-weight: 800; }
+    .gallery-head p { margin: 4px 0 0; color: var(--text-muted, #94a3b8); font-size: 0.85rem; }
     .actions { display: flex; gap: 10px; }
     .btn-primary { background: linear-gradient(135deg, #ef4444, #f59e0b); color: #fff; padding: 10px 16px; border-radius: 10px; text-decoration: none; font-weight: 700; }
-    .btn-secondary { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #fff; padding: 10px 16px; border-radius: 10px; cursor: pointer; }
-    .videos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 18px; }
-    .video-card { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+    .btn-secondary { background: rgba(255,255,255,0.06); border: 1px solid var(--border-subtle, rgba(255,255,255,0.16)); color: var(--text-primary, #f8fafc); padding: 10px 16px; border-radius: 10px; cursor: pointer; }
+    .videos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+    .video-card { background: var(--surface-raised, rgba(16, 24, 38, 0.86)); border: 1px solid var(--border-subtle, rgba(255,255,255,0.1)); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--abhi-raised-shadow, 0 8px 24px rgba(0,0,0,0.28)); }
     .thumb-wrap { position: relative; height: 220px; background: #020617; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; }
     .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; }
     .thumb-placeholder { font-size: 3rem; }

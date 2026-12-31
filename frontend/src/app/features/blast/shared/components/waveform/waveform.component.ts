@@ -16,26 +16,23 @@ import { CommonModule } from '@angular/common';
       align-items: center;
       gap: 3px;
       height: 24px;
-
-      &--large {
-        height: 40px;
-        gap: 4px;
-        .waveform__bar {
-          width: 4px;
-        }
-      }
-
-      &__bar {
-        width: 3px;
-        background: var(--ag-accent-primary);
-        border-radius: 2px;
-        transition: height 0.3s ease;
-        min-height: 3px;
-      }
-
-      &--active .waveform__bar {
-        animation: ag-waveform 0.8s ease-in-out infinite alternate;
-      }
+    }
+    .waveform--large {
+      height: 40px;
+      gap: 4px;
+    }
+    .waveform--large .waveform__bar {
+      width: 4px;
+    }
+    .waveform__bar {
+      width: 3px;
+      background: var(--ag-accent-primary);
+      border-radius: 2px;
+      transition: height 0.3s ease;
+      min-height: 3px;
+    }
+    .waveform--active .waveform__bar {
+      animation: ag-waveform 0.8s ease-in-out infinite alternate;
     }
   `]
 })

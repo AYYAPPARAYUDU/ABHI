@@ -25,45 +25,42 @@ import { CommonModule } from '@angular/common';
       transition: all var(--ag-transition-normal);
       position: relative;
       overflow: hidden;
-
-      &::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 1px;
-        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
-      }
-
-      &--hoverable:hover {
-        border-color: var(--ag-border-active);
-        box-shadow: var(--ag-shadow-glow);
-        transform: translateY(-2px);
-      }
-
-      &--accent {
-        border-color: rgba(0, 229, 195, 0.15);
-        &::before {
-          background: linear-gradient(90deg, transparent, rgba(0, 229, 195, 0.3), transparent);
-        }
-      }
-
-      &__header {
-        margin-bottom: var(--ag-spacing-md);
-      }
-      &__title {
-        font-family: var(--ag-font-display);
-        font-size: 1.1rem;
-        font-weight: 600;
-        color: var(--ag-text-primary);
-      }
-      &__subtitle {
-        font-size: 0.8rem;
-        color: var(--ag-text-muted);
-        margin-top: 2px;
-        display: block;
-      }
+    }
+    .glass-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    }
+    .glass-card--hoverable:hover {
+      border-color: var(--ag-border-active);
+      box-shadow: var(--ag-shadow-glow);
+      transform: translateY(-2px);
+    }
+    .glass-card--accent {
+      border-color: rgba(0, 229, 195, 0.25);
+    }
+    .glass-card--accent::before {
+      background: linear-gradient(90deg, transparent, rgba(0, 229, 195, 0.35), transparent);
+    }
+    .glass-card__header {
+      margin-bottom: var(--ag-spacing-md);
+    }
+    .glass-card__title {
+      font-family: var(--ag-font-display);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--ag-text-primary);
+      margin: 0;
+    }
+    .glass-card__subtitle {
+      font-size: 0.78rem;
+      color: var(--ag-text-muted);
+      margin-top: 2px;
+      display: block;
     }
   `]
 })

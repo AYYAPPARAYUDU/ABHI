@@ -17,7 +17,7 @@ import { getApiUrl } from '../../core/config/api-config';
       <p>All Genres (Comedy · Story · Horror · Mythology · Motivation · Tech) · English / Telugu / Hindi · Zero Cloud Tokens</p>
     </div>
     <div class="head-actions">
-      <a routerLink="/video-gallery" class="btn-secondary">🎬 Open Video Gallery ({{ analytics()?.total_videos || 0 }})</a>
+      <a routerLink="/blast/gallery" class="btn-secondary">🎬 Open Video Gallery ({{ analytics()?.total_videos || 0 }})</a>
       <button class="btn-primary" (click)="generate()" [disabled]="isGenerating()">
         {{ isGenerating() ? '⏳ Generating...' : '🚀 Generate Video' }}
       </button>
@@ -113,20 +113,20 @@ import { getApiUrl } from '../../core/config/api-config';
 </div>
   `,
   styles: [`
-    .studio-wrap { padding: 24px; color: #f8fafc; display: flex; flex-direction: column; gap: 18px; }
+    .studio-wrap { padding: 0; color: var(--text-primary, #f8fafc); display: flex; flex-direction: column; gap: 18px; }
     .studio-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
-    .studio-head h1 { margin: 0; font-size: 1.35rem; letter-spacing: 0.5px; }
-    .studio-head p { margin: 4px 0 0; color: #94a3b8; font-size: 0.85rem; }
+    .studio-head h1 { margin: 0; font-size: 1.4rem; font-weight: 800; letter-spacing: 0.4px; }
+    .studio-head p { margin: 4px 0 0; color: var(--text-muted, #94a3b8); font-size: 0.85rem; }
     .head-actions { display: flex; gap: 10px; }
     .btn-primary { background: linear-gradient(135deg, #ef4444, #f59e0b); border: none; color: #fff; padding: 10px 18px; border-radius: 10px; font-weight: 700; cursor: pointer; }
-    .btn-secondary { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #f8fafc; padding: 10px 16px; border-radius: 10px; text-decoration: none; font-weight: 600; }
-    .btn-mini { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.75rem; }
-    .glass-panel { background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 18px; }
+    .btn-secondary { background: rgba(255,255,255,0.06); border: 1px solid var(--border-subtle, rgba(255,255,255,0.16)); color: var(--text-primary, #f8fafc); padding: 10px 16px; border-radius: 10px; text-decoration: none; font-weight: 600; }
+    .btn-mini { background: rgba(255,255,255,0.07); border: 1px solid var(--border-subtle, rgba(255,255,255,0.15)); color: var(--text-secondary, #cbd5e1); padding: 5px 11px; border-radius: 8px; cursor: pointer; font-size: 0.75rem; }
+    .glass-panel { background: var(--surface-raised, rgba(16, 24, 38, 0.86)); border: 1px solid var(--border-subtle, rgba(255,255,255,0.1)); border-radius: 16px; padding: 20px; box-shadow: var(--abhi-raised-shadow, 0 8px 24px rgba(0,0,0,0.28)); }
     .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
     .span-2 { grid-column: span 2; }
     .field-group { display: flex; flex-direction: column; gap: 6px; }
-    .field-group label { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; }
-    .field-group input, .field-group select { background: #0f172a; border: 1px solid rgba(255,255,255,0.16); color: #f8fafc; padding: 10px 12px; border-radius: 8px; }
+    .field-group label { font-size: 0.74rem; color: var(--text-muted, #94a3b8); text-transform: uppercase; font-weight: 600; }
+    .field-group input, .field-group select { background: var(--surface-inset, rgba(10, 15, 25, 0.85)); border: 1px solid var(--border-subtle, rgba(255,255,255,0.14)); color: var(--text-primary, #f8fafc); padding: 10px 12px; border-radius: 10px; }
     .two-col { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
     .panel-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: 700; font-size: 0.9rem; }
     .monitor-grid { display: grid; grid-template-columns: 180px 1fr; gap: 14px; }

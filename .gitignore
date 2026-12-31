@@ -68,3 +68,7 @@ backend/app/business/n8n_workflows/.execution_cache.json
 project_data/models/kokoro/
 project_data/models/whisper/
 screenshots/
+
+# Blast legacy secrets
+backend/blast_legacy/.env.blast
+backend/blast_legacy/drive_tokens.json

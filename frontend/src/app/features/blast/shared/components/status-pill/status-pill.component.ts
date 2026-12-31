@@ -22,75 +22,31 @@ import { CommonModule } from '@angular/common';
       font-weight: 600;
       letter-spacing: 0.3px;
       text-transform: capitalize;
-
-      &__dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        flex-shrink: 0;
-      }
-
-      &--completed {
-        background: rgba(16, 185, 129, 0.12);
-        color: #10b981;
-        .status-pill__dot { background: #10b981; }
-      }
-      &--running {
-        background: rgba(59, 130, 246, 0.12);
-        color: #3b82f6;
-        .status-pill__dot { background: #3b82f6; animation: ag-pulse 1.5s infinite; }
-      }
-      &--pending {
-        background: rgba(161, 161, 181, 0.1);
-        color: #6b6b80;
-        .status-pill__dot { background: #6b6b80; }
-      }
-      &--failed {
-        background: rgba(239, 68, 68, 0.12);
-        color: #ef4444;
-        .status-pill__dot { background: #ef4444; }
-      }
-      &--published {
-        background: rgba(0, 229, 195, 0.12);
-        color: #00e5c3;
-        .status-pill__dot { background: #00e5c3; }
-      }
-      &--draft {
-        background: rgba(245, 158, 11, 0.12);
-        color: #f59e0b;
-        .status-pill__dot { background: #f59e0b; }
-      }
-      &--rendering {
-        background: rgba(124, 58, 237, 0.12);
-        color: #7c3aed;
-        .status-pill__dot { background: #7c3aed; animation: ag-pulse 1.5s infinite; }
-      }
-      &--uploading {
-        background: rgba(6, 182, 212, 0.12);
-        color: #06b6d4;
-        .status-pill__dot { background: #06b6d4; animation: ag-pulse 1.5s infinite; }
-      }
-      &--approved {
-        background: rgba(16, 185, 129, 0.12);
-        color: #10b981;
-        .status-pill__dot { background: #10b981; }
-      }
-      &--rejected {
-        background: rgba(239, 68, 68, 0.12);
-        color: #ef4444;
-        .status-pill__dot { background: #ef4444; }
-      }
-      &--new {
-        background: rgba(0, 229, 195, 0.12);
-        color: #00e5c3;
-        .status-pill__dot { background: #00e5c3; }
-      }
-      &--selected {
-        background: rgba(59, 130, 246, 0.12);
-        color: #3b82f6;
-        .status-pill__dot { background: #3b82f6; }
-      }
     }
+    .status-pill__dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .status-pill--completed, .status-pill--approved { background: rgba(16, 185, 129, 0.14); color: #10b981; }
+    .status-pill--completed .status-pill__dot, .status-pill--approved .status-pill__dot { background: #10b981; }
+    .status-pill--running { background: rgba(59, 130, 246, 0.14); color: #3b82f6; }
+    .status-pill--running .status-pill__dot { background: #3b82f6; animation: ag-pulse 1.5s infinite; }
+    .status-pill--pending { background: rgba(148, 163, 184, 0.12); color: #94a3b8; }
+    .status-pill--pending .status-pill__dot { background: #94a3b8; }
+    .status-pill--failed, .status-pill--rejected { background: rgba(239, 68, 68, 0.14); color: #ef4444; }
+    .status-pill--failed .status-pill__dot, .status-pill--rejected .status-pill__dot { background: #ef4444; }
+    .status-pill--published, .status-pill--new { background: rgba(0, 229, 195, 0.14); color: #00e5c3; }
+    .status-pill--published .status-pill__dot, .status-pill--new .status-pill__dot { background: #00e5c3; }
+    .status-pill--draft { background: rgba(245, 158, 11, 0.14); color: #f59e0b; }
+    .status-pill--draft .status-pill__dot { background: #f59e0b; }
+    .status-pill--rendering { background: rgba(124, 58, 237, 0.14); color: #a78bfa; }
+    .status-pill--rendering .status-pill__dot { background: #a78bfa; animation: ag-pulse 1.5s infinite; }
+    .status-pill--uploading { background: rgba(6, 182, 212, 0.14); color: #06b6d4; }
+    .status-pill--uploading .status-pill__dot { background: #06b6d4; animation: ag-pulse 1.5s infinite; }
+    .status-pill--selected { background: rgba(59, 130, 246, 0.14); color: #3b82f6; }
+    .status-pill--selected .status-pill__dot { background: #3b82f6; }
   `]
 })
 export class StatusPillComponent {

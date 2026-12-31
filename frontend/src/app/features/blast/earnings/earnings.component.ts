@@ -210,80 +210,62 @@ import { KpiData, EarningsOverview, VideoEarnings, PayoutRecord, RevenueSource, 
     </div>
   `,
   styles: [`
-    .earnings {
-      &__header {
-        display: flex; align-items: center; justify-content: space-between;
-        margin-bottom: var(--ag-spacing-xl); flex-wrap: wrap; gap: var(--ag-spacing-md);
-      }
-      &__title { font-family: var(--ag-font-display); font-size: 2rem; font-weight: 800; }
-      &__subtitle { color: var(--ag-text-muted); font-size: 0.9rem; margin-top: 4px; }
-      &__kpis {
-        display: grid; grid-template-columns: repeat(5, 1fr);
-        gap: var(--ag-spacing-lg); margin-bottom: var(--ag-spacing-xl);
-      }
-      &__charts {
-        display: grid; grid-template-columns: 1.5fr 1fr;
-        gap: var(--ag-spacing-lg); margin-bottom: var(--ag-spacing-lg);
-      }
-      &__row {
-        display: grid; grid-template-columns: 1fr 1fr;
-        gap: var(--ag-spacing-lg); margin-bottom: var(--ag-spacing-lg);
-      }
+    .earnings__header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: var(--ag-spacing-xl); flex-wrap: wrap; gap: var(--ag-spacing-md);
+    }
+    .earnings__title { font-family: var(--ag-font-display); font-size: 1.75rem; font-weight: 800; margin: 0; }
+    .earnings__subtitle { color: var(--ag-text-muted); font-size: 0.86rem; margin: 4px 0 0; }
+    .earnings__kpis {
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      gap: var(--ag-spacing-lg); margin-bottom: var(--ag-spacing-xl);
+    }
+    .earnings__charts {
+      display: grid; grid-template-columns: 1.5fr 1fr;
+      gap: var(--ag-spacing-lg); margin-bottom: var(--ag-spacing-lg);
+    }
+    .earnings__row {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: var(--ag-spacing-lg); margin-bottom: var(--ag-spacing-lg);
     }
 
     .adsense-status {
       display: flex; align-items: center; gap: 8px;
       padding: 8px 16px; border-radius: var(--ag-radius-pill);
       font-size: 0.82rem; font-weight: 600;
-      background: rgba(239, 68, 68, 0.1); color: var(--ag-accent-error);
-      border: 1px solid rgba(239, 68, 68, 0.2);
-      &--connected {
-        background: rgba(16, 185, 129, 0.1); color: var(--ag-accent-success);
-        border: 1px solid rgba(16, 185, 129, 0.2);
-      }
+      background: rgba(239, 68, 68, 0.12); color: var(--ag-accent-error);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+    }
+    .adsense-status--connected {
+      background: rgba(16, 185, 129, 0.12); color: var(--ag-accent-success);
+      border: 1px solid rgba(16, 185, 129, 0.25);
     }
 
     /* Charts */
-    .chart-container {
-      height: 220px; position: relative;
-      .revenue-chart { width: 100%; height: 200px; }
-      .chart-value-labels {
-        position: absolute; left: 0; top: 0; bottom: 20px;
-        display: flex; flex-direction: column; justify-content: space-between;
-        span { font-size: 0.65rem; color: var(--ag-text-muted); }
-      }
+    .chart-container { height: 220px; position: relative; }
+    .chart-container .revenue-chart { width: 100%; height: 200px; }
+    .chart-container .chart-value-labels {
+      position: absolute; left: 0; top: 0; bottom: 20px;
+      display: flex; flex-direction: column; justify-content: space-between;
     }
+    .chart-container .chart-value-labels span { font-size: 0.65rem; color: var(--ag-text-muted); }
 
     /* Bar chart */
-    .bar-chart {
-      height: auto !important;
-      &__bars {
-        display: flex; align-items: flex-end; gap: 8px;
-        height: 200px; padding-top: 20px;
-      }
-      &__item {
-        flex: 1; display: flex; flex-direction: column;
-        align-items: center; gap: 6px;
-      }
-      &__bar {
-        width: 100%; border-radius: 6px 6px 0 0;
-        min-height: 8px; position: relative;
-        transition: height 0.5s ease;
-      }
-      &__value {
-        position: absolute; top: -20px; left: 50%;
-        transform: translateX(-50%); font-size: 0.6rem;
-        color: var(--ag-text-muted); white-space: nowrap;
-        opacity: 0; transition: opacity 0.3s;
-      }
-      &__item:hover &__value { opacity: 1; }
-      &__label { font-size: 0.7rem; color: var(--ag-text-muted); }
+    .bar-chart { height: auto !important; }
+    .bar-chart__bars { display: flex; align-items: flex-end; gap: 8px; height: 200px; padding-top: 20px; }
+    .bar-chart__item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .bar-chart__bar { width: 100%; border-radius: 6px 6px 0 0; min-height: 8px; position: relative; transition: height 0.5s ease; }
+    .bar-chart__value {
+      position: absolute; top: -20px; left: 50%;
+      transform: translateX(-50%); font-size: 0.62rem;
+      color: var(--ag-text-muted); white-space: nowrap;
+      opacity: 0; transition: opacity 0.2s;
     }
+    .bar-chart__item:hover .bar-chart__value { opacity: 1; }
+    .bar-chart__label { font-size: 0.7rem; color: var(--ag-text-muted); }
 
     /* Donut */
-    .sources-container {
-      display: flex; align-items: center; gap: 24px;
-    }
+    .sources-container { display: flex; align-items: center; gap: 24px; }
     .donut-chart { flex-shrink: 0; }
     .donut-svg { width: 180px; height: 180px; }
     .donut-segment { transition: stroke-dashoffset 0.5s ease; }
@@ -293,13 +275,14 @@ import { KpiData, EarningsOverview, VideoEarnings, PayoutRecord, RevenueSource, 
     .source-item {
       display: flex; align-items: center; gap: 10px;
       padding: 8px 10px; border-radius: var(--ag-radius-md);
-      background: rgba(255,255,255,0.02); transition: background 0.2s;
-      &:hover { background: rgba(255,255,255,0.05); }
-      &__dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-      &__info { display: flex; flex-direction: column; }
-      &__name { font-size: 0.82rem; font-weight: 500; i { margin-right: 6px; opacity: 0.7; } }
-      &__amount { font-size: 0.72rem; color: var(--ag-text-muted); }
+      background: rgba(255,255,255,0.03); transition: background 0.2s;
     }
+    .source-item:hover { background: rgba(255,255,255,0.06); }
+    .source-item__dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .source-item__info { display: flex; flex-direction: column; }
+    .source-item__name { font-size: 0.82rem; font-weight: 500; color: var(--ag-text-primary); }
+    .source-item__name i { margin-right: 6px; opacity: 0.75; }
+    .source-item__amount { font-size: 0.72rem; color: var(--ag-text-muted); }
 
     /* Goal */
     .goal-container { display: flex; flex-direction: column; align-items: center; gap: 20px; }
@@ -307,39 +290,34 @@ import { KpiData, EarningsOverview, VideoEarnings, PayoutRecord, RevenueSource, 
     .goal-progress { transition: stroke-dasharray 1s ease; }
     .goal-percent { fill: var(--ag-text-primary); font-size: 28px; font-weight: 800; font-family: var(--ag-font-display); }
     .goal-label { fill: var(--ag-text-muted); font-size: 13px; }
-    .goal-stats {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%;
-    }
+    .goal-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
     .goal-stat {
       display: flex; flex-direction: column; align-items: center;
       padding: 10px; border-radius: var(--ag-radius-md);
-      background: rgba(255,255,255,0.02); border: 1px solid var(--ag-border-subtle);
-      &__label { font-size: 0.72rem; color: var(--ag-text-muted); }
-      &__value { font-size: 0.95rem; font-weight: 700; margin-top: 2px; }
+      background: rgba(255,255,255,0.03); border: 1px solid var(--ag-border-subtle);
     }
+    .goal-stat__label { font-size: 0.72rem; color: var(--ag-text-muted); }
+    .goal-stat__value { font-size: 0.95rem; font-weight: 700; margin-top: 2px; color: var(--ag-text-primary); }
 
     /* Earnings Table */
     .earnings-table-wrap { overflow-x: auto; }
-    .earnings-table {
-      width: 100%; border-collapse: collapse;
-      th, td {
-        padding: 12px 14px; text-align: left; font-size: 0.82rem;
-        border-bottom: 1px solid var(--ag-border-subtle);
-      }
-      th { color: var(--ag-text-muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; }
-      tr:hover td { background: rgba(255,255,255,0.02); }
-      &__title {
-        display: flex; align-items: center; gap: 12px; min-width: 220px; font-weight: 500;
-      }
-      &__thumb {
-        width: 44px; height: 28px; border-radius: 4px;
-        background: linear-gradient(135deg, rgba(0, 229, 195, 0.15), rgba(124, 58, 237, 0.1));
-        display: flex; align-items: center; justify-content: center;
-        color: var(--ag-accent-primary); font-size: 0.65rem; flex-shrink: 0;
-      }
-      &__usd { color: var(--ag-accent-primary); font-weight: 600; }
-      &__inr { color: var(--ag-accent-gold); font-weight: 600; }
+    .earnings-table { width: 100%; border-collapse: collapse; }
+    .earnings-table th, .earnings-table td {
+      padding: 12px 14px; text-align: left; font-size: 0.82rem;
+      border-bottom: 1px solid var(--ag-border-subtle);
+      color: var(--ag-text-primary);
     }
+    .earnings-table th { color: var(--ag-text-muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; }
+    .earnings-table tr:hover td { background: rgba(255,255,255,0.03); }
+    .earnings-table__title { display: flex; align-items: center; gap: 12px; min-width: 220px; font-weight: 500; }
+    .earnings-table__thumb {
+      width: 44px; height: 28px; border-radius: 4px;
+      background: linear-gradient(135deg, rgba(0, 229, 195, 0.15), rgba(124, 58, 237, 0.1));
+      display: flex; align-items: center; justify-content: center;
+      color: var(--ag-accent-primary); font-size: 0.65rem; flex-shrink: 0;
+    }
+    .earnings-table__usd { color: var(--ag-accent-primary); font-weight: 600; }
+    .earnings-table__inr { color: var(--ag-accent-gold); font-weight: 600; }
 
     /* Payouts */
     .payout-list { display: flex; flex-direction: column; gap: 10px; }
@@ -348,34 +326,30 @@ import { KpiData, EarningsOverview, VideoEarnings, PayoutRecord, RevenueSource, 
       padding: 14px; border-radius: var(--ag-radius-md);
       border: 1px solid var(--ag-border-subtle);
       transition: all var(--ag-transition-fast);
-      &:hover { border-color: var(--ag-border-active); background: rgba(255,255,255,0.02); }
-      &--pending { border-color: rgba(251, 191, 36, 0.2); background: rgba(251, 191, 36, 0.03); }
-      &__icon {
-        width: 38px; height: 38px; border-radius: 50%;
-        display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-        &--paid { background: rgba(16, 185, 129, 0.12); color: #10b981; }
-        &--pending { background: rgba(251, 191, 36, 0.12); color: #fbbf24; }
-        &--processing { background: rgba(59, 130, 246, 0.12); color: #3b82f6; }
-      }
-      &__info { flex: 1; }
-      &__ref { font-weight: 600; font-size: 0.88rem; display: block; }
-      &__method { font-size: 0.75rem; color: var(--ag-text-muted); }
-      &__amounts { text-align: right; }
-      &__usd { font-weight: 700; font-size: 0.95rem; display: block; color: var(--ag-accent-primary); }
-      &__inr { font-size: 0.78rem; color: var(--ag-accent-gold); }
     }
+    .payout-item:hover { border-color: var(--ag-border-active); background: rgba(255,255,255,0.03); }
+    .payout-item--pending { border-color: rgba(251, 191, 36, 0.25); background: rgba(251, 191, 36, 0.04); }
+    .payout-item__icon {
+      width: 38px; height: 38px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .payout-item__icon--paid { background: rgba(16, 185, 129, 0.15); color: #10b981; }
+    .payout-item__icon--pending { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+    .payout-item__icon--processing { background: rgba(59, 130, 246, 0.15); color: #3b82f6; }
+    .payout-item__info { flex: 1; }
+    .payout-item__ref { font-weight: 600; font-size: 0.88rem; display: block; color: var(--ag-text-primary); }
+    .payout-item__method { font-size: 0.75rem; color: var(--ag-text-muted); }
+    .payout-item__amounts { text-align: right; }
+    .payout-item__usd { font-weight: 700; font-size: 0.95rem; display: block; color: var(--ag-accent-primary); }
+    .payout-item__inr { font-size: 0.78rem; color: var(--ag-accent-gold); }
 
-    @media (max-width: 1400px) {
-      .earnings__kpis { grid-template-columns: repeat(3, 1fr); }
-    }
+    @media (max-width: 1400px) { .earnings__kpis { grid-template-columns: repeat(3, 1fr); } }
     @media (max-width: 1024px) {
       .earnings__kpis { grid-template-columns: repeat(2, 1fr); }
       .earnings__charts, .earnings__row { grid-template-columns: 1fr; }
       .sources-container { flex-direction: column; }
     }
-    @media (max-width: 768px) {
-      .earnings__kpis { grid-template-columns: 1fr; }
-    }
+    @media (max-width: 768px) { .earnings__kpis { grid-template-columns: 1fr; } }
   `]
 })
 export class EarningsComponent {
