@@ -36,6 +36,7 @@ export class AppSidebarComponent {
       category: 'WORKSPACE',
       items: [
         { route: '/home', label: 'Home', icon: '🖥️' },
+        { route: '/youtube-dashboard', label: 'Blast Dashboard', icon: '📊' },
         { route: '/youtube-studio', label: 'YouTube Studio', icon: '📺' },
         { route: '/video-gallery', label: 'Video Gallery', icon: '🎬' },
         { route: '/youtube-analytics', label: 'YT Analytics', icon: '📈' },

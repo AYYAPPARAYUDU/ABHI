@@ -129,6 +129,13 @@
 
             @if (isMoreDropdownOpen()) {
               <div class="more-nav-sheet position-absolute font-monospace" (click)="$event.stopPropagation()">
+                <a routerLink="/youtube-dashboard" class="more-sheet-item" (click)="closeMoreDropdown()" [class.active]="isActive('/youtube-dashboard')">
+                  <span class="item-icon">📊</span>
+                  <div class="item-meta">
+                    <span class="item-title">Blast Dashboard</span>
+                    <span class="item-sub">Channel KPIs & All Modules</span>
+                  </div>
+                </a>
                 <a routerLink="/youtube-studio" class="more-sheet-item" (click)="closeMoreDropdown()" [class.active]="isActive('/youtube-studio')">
                   <span class="item-icon">📺</span>
                   <div class="item-meta">

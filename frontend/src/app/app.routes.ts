@@ -14,6 +14,13 @@ export const routes: Routes = [
       )
   },
   {
+    path: 'youtube-dashboard',
+    loadComponent: () =>
+      import('./features/youtube-dashboard/youtube-dashboard-page.component').then(
+        (m) => m.YouTubeDashboardPageComponent
+      )
+  },
+  {
     path: 'youtube-studio',
     loadComponent: () =>
       import('./features/youtube-studio/youtube-studio-page.component').then(
