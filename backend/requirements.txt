@@ -1,13 +1,50 @@
+# Core API & Server
 fastapi>=0.115.0
 uvicorn[standard]>=0.32.0
 pydantic>=2.9.0
 pydantic-settings>=2.5.0
+python-dotenv>=1.0.1
+httpx>=0.27.0
+psutil>=6.0.0
+
+# Relational & Vector Databases (RAG)
 sqlalchemy>=2.0.35
 greenlet>=3.1.0
 aiosqlite>=0.20.0
-httpx>=0.27.0
 lancedb>=0.13.0
 pyarrow>=17.0.0
+motor>=3.6.0
+
+# Local LLM, Training, & Cloud Fallbacks
+ollama>=0.4.0
+groq>=0.13.0
+google-genai>=1.0.0
+peft>=0.14.0
+accelerate>=1.1.0
+safetensors>=0.4.5
+transformers>=4.48.0
+diffusers>=0.32.0
+einops>=0.8.0
+sentencepiece>=0.2.0
+ftfy>=6.2.0
+torch>=2.5.0
+torchvision>=0.20.0
+
+# Video, Audio, Cinema & Browser Automation
 opencv-python-headless>=4.10.0
+pillow>=10.4.0
+imageio>=2.36.0
+imageio-ffmpeg>=0.5.1
+edge-tts>=7.0.0
+yt-dlp>=2025.1.1
+playwright>=1.49.0
+
+# Blast / YouTube / Scheduling / Security
+slowapi>=0.1.9
+apscheduler>=3.10.4
+google-api-python-client>=2.150.0
+google-auth-oauthlib>=1.2.1
+
+# Testing
 pytest>=8.3.0
 pytest-asyncio>=0.24.0

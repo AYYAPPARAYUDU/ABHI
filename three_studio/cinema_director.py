@@ -1,7 +1,6 @@
-"""Code-Driven Three.js Cinema Director (Real Humans + AI Depth + WebGL2 Shaders + WordBoundary Sync)."""
+"""Code-Driven Three.js Live-Action Cinema Director (AnimateDiff Moving Video Clips + Multi-Voice Character Dialogue)."""
 import argparse
 import asyncio
-import functools
 import http.server
 import json
 import os
@@ -17,79 +16,97 @@ import urllib.request
 THREE_STUDIO_DIR = os.path.dirname(os.path.abspath(__file__))
 ABHI_ROOT = os.path.dirname(THREE_STUDIO_DIR)
 BLENDER_ENGINE_DIR = os.path.join(ABHI_ROOT, "blender_engine")
-if BLENDER_ENGINE_DIR not in sys.path:
-    sys.path.insert(0, BLENDER_ENGINE_DIR)
+for _p in (ABHI_ROOT, BLENDER_ENGINE_DIR, THREE_STUDIO_DIR):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from audio_studio import LANGUAGE_VOICES, ensure_ffmpeg_on_path, get_duration
+from audio_studio import ensure_ffmpeg_on_path, get_duration
+from video_clip_generator import generate_moving_video_clips, unload_animatediff
 
 ensure_ffmpeg_on_path()
 
-from scene_generator import generate_photoreal_scenes, unload_cinema_pipe
-from depth_generator import generate_depth_maps, unload_depth
-
 OLLAMA_URL = os.getenv("OLLAMA_API_PATH", "http://localhost:11434/api/generate")
-OLLAMA_MODEL = os.getenv("ABHI_STUDIO_MODEL", "qwen3:8b")
+OLLAMA_MODEL = os.getenv("ABHI_STUDIO_MODEL", "abhi:latest")
 LIVE_MONITOR_FILE = os.path.join(ABHI_ROOT, "media", "videos", "live_monitor.json")
 BGM_DIR = os.path.join(ABHI_ROOT, "media", "blender_assets", "bgm")
 
-HERO_ANCHOR = "28yo Indian man, dark hair, stubble, charcoal jacket"
+SPEAKER_VOICES = {
+    "en": {
+        "rival": {"voice": "en-US-ChristopherNeural", "rate": "+14%", "pitch": "+2Hz"},
+        "crowd": {"voice": "en-US-AriaNeural", "rate": "+16%", "pitch": "+4Hz"},
+        "hero": {"voice": "en-US-GuyNeural", "rate": "-3%", "pitch": "-7Hz"},
+    },
+    "te": {
+        "rival": {"voice": "te-IN-MohanNeural", "rate": "+14%", "pitch": "+4Hz"},
+        "crowd": {"voice": "te-IN-ShrutiNeural", "rate": "+12%", "pitch": "+2Hz"},
+        "hero": {"voice": "te-IN-MohanNeural", "rate": "-2%", "pitch": "-6Hz"},
+    },
+    "hi": {
+        "rival": {"voice": "hi-IN-MadhurNeural", "rate": "+14%", "pitch": "+4Hz"},
+        "crowd": {"voice": "hi-IN-SwaraNeural", "rate": "+12%", "pitch": "+2Hz"},
+        "hero": {"voice": "hi-IN-MadhurNeural", "rate": "-2%", "pitch": "-6Hz"},
+    },
+}
 
-UNDERDOG_POWER_SCRIPT = {
-    "title": "They Underestimated The Quiet One",
-    "reveal_anchor_word": "second",
-    "hook_text": (
-        "Nobody notices the quietest man in the room. "
-        "They mock his silence as weakness. "
-        "Just wait until the tenth second."
-    ),
-    "payoff_text": (
-        "One breath. One step forward. And the entire air pressure explodes. "
-        "No bragging. No fake noise. Just years of silent discipline unleashed in a single moment. "
-        "Every whispered insult shatters under thunder. "
-        "Look at the rivals who laughed ten seconds ago. Frozen. Dead silent. Realizing they woke a storm. "
-        "Real power never begs in dark alleys. It walks calmly into blinding light, and the whole street bends around it. "
-        "Let them doubt your quiet chapter. Because when your storm arrives, nobody forgets your name."
-    ),
-    "shots": [
+HERO_SHORT = "28yo Indian man, dark hair, light beard, black jacket"
+
+UNDERDOG_DIALOGUE_SCRIPT = {
+    "title": "They Mocked Him Until Second Ten",
+    "reveal_beat_index": 3,  # Beat 0,1,2 form Act 1 (0 -> ~10.0s); Beat 3 erupts AT 10.0s!
+    "beats": [
         {
-            "weight": 0.075, "camera_motion": "dolly_in", "focus_depth": 0.65, "anamorphic": False, "impact": False,
-            "prompt": f"wide full-body shot in rainy dusk courtyard, wet asphalt reflections, {HERO_ANCHOR} standing quietly alone in cool blue shadow, hands in pockets"
+            "speaker": "rival",
+            "text": "Hold on—he wants the two hundred kilo bar? Haha! Go carry groceries first, kid!",
+            "camera_motion": "orbit_left", "anamorphic": False, "impact": False,
+            "prompt": f"two muscular cocky guys in leather jackets laughing and pointing mockingly at camera, dark gym courtyard, camera shaking"
         },
         {
-            "weight": 0.075, "camera_motion": "orbit_left", "focus_depth": 0.62, "anamorphic": False, "impact": False,
-            "prompt": "medium shot of two cocky broad-shouldered bullies in leather jackets laughing and pointing mockingly in dim parking lot, cool cyan light"
+            "speaker": "rival",
+            "text": "Leave right now before you snap your spine in front of everyone!",
+            "camera_motion": "dolly_in", "anamorphic": False, "impact": False,
+            "prompt": f"wide shot {HERO_SHORT} walking slowly forward into shadowy gym courtyard, raindrops falling, bystanders smirking"
         },
         {
-            "weight": 0.065, "camera_motion": "whip_push", "focus_depth": 0.72, "anamorphic": False, "impact": False,
-            "prompt": f"tight shadowed face close-up of {HERO_ANCHOR}, rain droplets on face, cool blue rim light, fearless eyes lifting toward camera"
+            "speaker": "hero",
+            "text": "Step back.",
+            "camera_motion": "whip_push", "anamorphic": False, "impact": False,
+            "prompt": f"close up shadowed face of {HERO_SHORT}, eyes slowly opening and locking straight at lens, intense calm focus"
         },
         {
-            "weight": 0.095, "camera_motion": "low_hero_lock", "focus_depth": 0.68, "anamorphic": True, "impact": True,
-            "prompt": f"dramatic low-angle full-body action shot, {HERO_ANCHOR} tossing open his jacket stepping into blazing golden sunset, water splash bursting across wet concrete"
+            "speaker": "hero",
+            "text": "You called my silence weakness. Now feel the floor shake!",
+            "camera_motion": "low_hero_lock", "anamorphic": True, "impact": True,
+            "prompt": f"low angle dramatic hero ripping open dark jacket in golden sunset backlight, water splashing explosively from boots"
         },
         {
-            "weight": 0.11, "camera_motion": "orbit_right", "focus_depth": 0.66, "anamorphic": True, "impact": False,
-            "prompt": f"dynamic medium waist-up action shot, athletic 28yo Indian man in fitted black t-shirt standing tall under storm clouds and golden amber sparks"
+            "speaker": "rival",
+            "text": "Wait—what the?! He moved two hundred kilos like it weighs nothing! Not even shaking!",
+            "camera_motion": "whip_push", "anamorphic": True, "impact": True,
+            "prompt": f"muscular Indian man in black t-shirt slamming heavy iron barbell violently onto concrete, chalk smoke billowing upward"
         },
         {
-            "weight": 0.11, "camera_motion": "whip_push", "focus_depth": 0.64, "anamorphic": True, "impact": True,
-            "prompt": f"wide action freeze-frame in industrial gym courtyard, 28yo Indian man slamming heavy black iron barbell onto concrete floor, exploding chalk dust cloud"
+            "speaker": "crowd",
+            "text": "Did you hear the concrete crack?! Who is this guy?! No chalk, no spotter, zero sweat!",
+            "camera_motion": "orbit_right", "anamorphic": False, "impact": False,
+            "prompt": f"crowd of shocked bystanders stepping back with jaws dropped and eyes wide open, golden amber light, slow motion"
         },
         {
-            "weight": 0.11, "camera_motion": "dolly_in", "focus_depth": 0.68, "anamorphic": False, "impact": False,
-            "prompt": "medium group shot of shocked onlookers and bullies frozen in total disbelief, mouths wide open, warm amber streetlight reflection"
+            "speaker": "hero",
+            "text": "Ten seconds ago, none of you could stop laughing. Why is it suddenly dead quiet?",
+            "camera_motion": "dolly_in", "anamorphic": True, "impact": False,
+            "prompt": f"wide tracking shot of {HERO_SHORT} walking confidently forward down twilight crosswalk between glowing car headlights"
         },
         {
-            "weight": 0.125, "camera_motion": "vertigo_zoom", "focus_depth": 0.64, "anamorphic": True, "impact": False,
-            "prompt": f"wide ground-level tracking shot of {HERO_ANCHOR} walking calmly down center of twilight city crosswalk flanked by bright car headlights, amazed crowd"
+            "speaker": "rival",
+            "text": "We... we picked the wrong guy. Respect.",
+            "camera_motion": "crane_up", "anamorphic": True, "impact": False,
+            "prompt": f"side profile close-up of {HERO_SHORT} putting on dark sunglasses as blazing golden sunset flares across his face"
         },
         {
-            "weight": 0.115, "camera_motion": "crane_up", "focus_depth": 0.72, "anamorphic": True, "impact": False,
-            "prompt": f"side-profile medium close-up of {HERO_ANCHOR} wearing black sunglasses, golden horizontal sunset rays flaring across sunglasses, fearless calm expression"
-        },
-        {
-            "weight": 0.12, "camera_motion": "dolly_in", "focus_depth": 0.75, "anamorphic": False, "impact": False,
-            "prompt": f"deep indigo blue night shadow portrait of {HERO_ANCHOR} locking eyes directly with camera, subtle warm amber rim light, intense aura"
+            "speaker": "hero",
+            "text": "Next time... bring something actually heavy.",
+            "camera_motion": "dolly_in", "anamorphic": False, "impact": False,
+            "prompt": f"deep indigo night shadow portrait of {HERO_SHORT} turning head slowly toward camera with calm confident smirk"
         },
     ],
 }
@@ -110,29 +127,34 @@ def _write_live(payload: dict):
         json.dump(cur, f, indent=2)
 
 
-def _ollama_plan(topic: str, genre: str, lang: str, model: str) -> dict:
-    prompt = f"""You are a live-action short-film director (like top viral cinema Reels).
-Create a gripping ~50-second ({genre}) screenplay about: "{topic}".
-Structure it around an underestimated quiet real-human hero whose true power reveals right around the 10-second mark, mesmerizing everyone.
-Narration language: {lang}. Target total length: 115-135 spoken words split into:
-- hook_text (~26-32 words ending dramatically right at 10s, e.g., ending with "tenth second.")
-- payoff_text (~88-102 words showing the shockwave power reveal, stunned crowd, and unforgettable finale)
-Also write 10 PHOTOREALISTIC LIVE-ACTION film still prompts (in English, NOT 3D/anime/cartoon!) keeping the SAME hero description: "{HERO_ANCHOR}".
-Return ONLY valid JSON:
-{{
-  "title": "Short punchy title under 50 chars",
-  "hook_text": "...",
-  "payoff_text": "...",
-  "shots": [
-    {{"prompt": "...", "camera_motion": "dolly_in", "focus_depth": 0.65, "anamorphic": false, "impact": false}}
-  ]
-}}"""
+def _ollama_rag_dialogue_plan(topic: str, genre: str, lang: str, model: str) -> dict:
+    """Query RAG + evolved `abhi:latest` for a live-action character-dialogue script (ZERO essay explanation)."""
+    rag_notes = ""
+    try:
+        from backend.app.services.rag.vector_store import vector_store
+        hits = vector_store.search(f"{genre} {topic} dialogue viral", top_k=3)
+        rag_notes = "\n".join(f"- {h.source}: {h.text[:160]}" for h in hits)
+    except Exception:
+        pass
+
+    prompt = (
+        f"VIRAL REEL RAG EXAMPLES:\n{rag_notes}\n\n"
+        f"Write a 50-second LIVE-ACTION CHARACTER DIALOGUE reel script in language '{lang}' for topic: '{topic}' ({genre}).\n"
+        "STRICT RULES:\n"
+        "- Exactly 9 beats. Beats 0,1,2 are Act 1 BEFORE the 10-second twist/reveal (~24 words total).\n"
+        "- Beat 3..8 are Act 2 AFTER the 10s twist (~90 words total).\n"
+        "- EVERY line MUST be spoken CHARACTER DIALOGUE ('rival', 'hero', 'crowd')—ZERO documentary essay explaining!\n"
+        "- Every 'prompt' MUST be <26 words describing CONTINUOUS HUMAN MOTION + camera shot in English.\n"
+        "Return ONLY JSON:\n"
+        '{"title":"...", "reveal_beat_index":3, "beats":[{"speaker":"rival|hero|crowd","text":"...","prompt":"...","camera_motion":"dolly_in","anamorphic":false,"impact":false}]}'
+    )
     payload = {
         "model": model,
         "prompt": prompt,
         "stream": False,
+        "format": "json",
         "keep_alive": 0,
-        "options": {"temperature": 0.72, "num_ctx": 8192},
+        "options": {"temperature": 0.74, "num_ctx": 8192},
     }
     req = urllib.request.Request(
         OLLAMA_URL,
@@ -143,105 +165,105 @@ Return ONLY valid JSON:
     with urllib.request.urlopen(req, timeout=180) as resp:
         data = json.loads(resp.read().decode("utf-8"))
         raw = re.sub(r"<think>.*?</think>", "", data.get("response", ""), flags=re.DOTALL).strip()
-        return json.loads(re.search(r"\{.*\}", raw, flags=re.DOTALL).group(0))
+        plan = json.loads(re.search(r"\{.*\}", raw, flags=re.DOTALL).group(0))
+        if len(plan.get("beats", [])) >= 6:
+            return plan
+    return UNDERDOG_DIALOGUE_SCRIPT
 
 
-async def _synth_word_timings_async(text: str, out_mp3: str, voice: str, rate: str) -> list:
+async def _synth_beat_async(text: str, out_mp3: str, voice: str, rate: str, pitch: str) -> list:
     import edge_tts
 
-    comm = edge_tts.Communicate(text, voice=voice, rate=rate, boundary="WordBoundary")
-    word_timings = []
-    audio_chunks = []
-    async for chunk in comm.stream():
-        ctype = chunk.get("type")
-        if ctype == "audio":
-            audio_chunks.append(chunk["data"])
-        elif ctype == "WordBoundary":
-            start = chunk["offset"] / 10_000_000.0
-            dur = chunk["duration"] / 10_000_000.0
-            word_timings.append({
-                "word": chunk["text"],
-                "start": round(start, 3),
-                "end": round(start + max(0.12, dur), 3),
-            })
-
+    comm = edge_tts.Communicate(text, voice=voice, rate=rate, pitch=pitch, boundary="WordBoundary")
+    words = []
+    chunks = []
+    async for ch in comm.stream():
+        if ch.get("type") == "audio":
+            chunks.append(ch["data"])
+        elif ch.get("type") == "WordBoundary":
+            st = ch["offset"] / 10_000_000.0
+            du = ch["duration"] / 10_000_000.0
+            words.append({"word": ch["text"], "start": round(st, 3), "end": round(st + max(0.12, du), 3)})
     with open(out_mp3, "wb") as f:
-        for c in audio_chunks:
+        for c in chunks:
             f.write(c)
-    return word_timings
+    return words
 
 
-def synth_two_act_voice(hook_text: str, payoff_text: str, out_voice: str, lang: str = "en"):
-    """Synthesize Act 1 (spaced/retimed to hit ~9.6s) + dramatic pause + Act 2 (~39s) -> ~50s total."""
-    cfg = LANGUAGE_VOICES.get(lang, LANGUAGE_VOICES["en"])
-    voice, rate = cfg["voice"], "+4%"
-    work = os.path.dirname(out_voice)
-    p1 = os.path.join(work, "act1_raw.mp3")
-    p2 = os.path.join(work, "act2_raw.mp3")
+def build_multi_character_audio(beats: list, reveal_idx: int, work_dir: str, lang: str = "en"):
+    """Synthesize distinct character voices + pace Act 1 cleanly to 10.0s + Act 2 to ~50.0s + impact SFX."""
+    vmap = SPEAKER_VOICES.get(lang, SPEAKER_VOICES["en"])
+    raw_beats = []
 
-    w1 = asyncio.run(_synth_word_timings_async(hook_text, p1, voice, rate))
-    w2 = asyncio.run(_synth_word_timings_async(payoff_text, p2, voice, "+8%"))
+    for i, b in enumerate(beats):
+        spk = b.get("speaker", "hero")
+        cfg = vmap.get(spk, vmap["hero"])
+        mp3_raw = os.path.join(work_dir, f"beat_{i+1:02d}_raw.mp3")
+        words = asyncio.run(_synth_beat_async(b["text"], mp3_raw, cfg["voice"], cfg["rate"], cfg["pitch"]))
+        dur = get_duration(mp3_raw)
+        raw_beats.append({"idx": i, "speaker": spk, "mp3": mp3_raw, "words": words, "dur": dur, "pause_after": 0.45 if i == reveal_idx - 1 else 0.32})
 
-    d1_raw = get_duration(p1)
-    d2_raw = get_duration(p2)
+    # Compute Act 1 natural sum & stretch cleanly to hit reveal at ~10.0s
+    act1 = raw_beats[:reveal_idx]
+    act2 = raw_beats[reveal_idx:]
+    act1_speech = sum(x["dur"] for x in act1)
+    act1_pauses = sum(x["pause_after"] for x in act1)
+    target_act1_speech = max(4.5, 10.0 - act1_pauses)
+    tempo1 = min(1.22, max(0.80, act1_speech / target_act1_speech))
 
-    # Fit Act 1 cleanly right up to ~9.75s so reveal boom hits right at 10.0s!
-    target_d1 = 9.75
-    tempo1 = min(1.35, max(0.75, d1_raw / target_d1))
-    p1_fit = os.path.join(work, "act1_fit.mp3")
+    # Pace Act 2 cleanly to land total duration right around ~50.0s
+    act2_speech = sum(x["dur"] for x in act2)
+    act2_pauses = sum(x["pause_after"] for x in act2) + 1.2
+    target_act2_speech = max(24.0, 50.0 - 10.0 - act2_pauses)
+    tempo2 = min(1.18, max(0.82, act2_speech / target_act2_speech))
+
+    timeline_beats = []
+    all_words = []
+    padded_files = []
+    cur_t = 0.0
+    reveal_sec = 10.0
+
+    for item in raw_beats:
+        is_act1 = item["idx"] < reveal_idx
+        tp = tempo1 if is_act1 else tempo2
+        fit_wav = os.path.join(work_dir, f"beat_{item['idx']+1:02d}_fit.wav")
+        pad = item["pause_after"] + (1.2 if item["idx"] == len(raw_beats) - 1 else 0.0)
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-i", item["mp3"],
+                "-filter:a", f"atempo={tp:.4f},aresample=44100,aformat=channel_layouts=stereo,apad=pad_dur={pad:.3f}",
+                fit_wav,
+            ],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        seg_dur = get_duration(fit_wav)
+        for w in item["words"]:
+            all_words.append({
+                "word": w["word"],
+                "speaker": item["speaker"],
+                "start": round(cur_t + w["start"] / tp, 3),
+                "end": round(cur_t + w["end"] / tp, 3),
+            })
+        timeline_beats.append({"start": round(cur_t, 3), "end": round(cur_t + seg_dur, 3), "dur": seg_dur})
+        if item["idx"] == reveal_idx:
+            reveal_sec = round(cur_t, 3)
+        cur_t += seg_dur
+        padded_files.append(fit_wav)
+
+    concat_txt = os.path.join(work_dir, "dialogue_concat.txt")
+    with open(concat_txt, "w", encoding="utf-8") as f:
+        for pf in padded_files:
+            f.write(f"file '{pf}'\n")
+
+    voice_master = os.path.join(work_dir, "dialogue_master.mp3")
     subprocess.run(
-        ["ffmpeg", "-y", "-i", p1, "-filter:a", f"atempo={tempo1:.4f}", p1_fit],
+        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt, "-c:a", "libmp3lame", "-q:a", "2", voice_master],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
-    d1_fit = get_duration(p1_fit)
 
-    # Pad small breath gap so reveal begins cleanly at 10.00s, and target ~48.5-50.5s total
-    gap_sec = max(0.25, 10.0 - d1_fit)
-    target_d2 = max(36.0, min(40.0, 50.0 - (d1_fit + gap_sec) - 1.4))
-    tempo2 = min(1.22, max(0.84, d2_raw / target_d2))
-    p2_fit = os.path.join(work, "act2_fit.mp3")
-    subprocess.run(
-        ["ffmpeg", "-y", "-i", p2, "-filter:a", f"atempo={tempo2:.4f}", p2_fit],
-        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    d2_fit = get_duration(p2_fit)
+    total_dur = round(get_duration(voice_master), 3)
 
-    # Rescale word timings accurately to match fitted audio
-    reveal_sec = round(d1_fit + gap_sec * 0.55, 3)
-    act2_offset = d1_fit + gap_sec
-    timings = []
-    for w in w1:
-        timings.append({
-            "word": w["word"],
-            "start": round(w["start"] / tempo1, 3),
-            "end": round(w["end"] / tempo1, 3),
-        })
-    for w in w2:
-        timings.append({
-            "word": w["word"],
-            "start": round(act2_offset + w["start"] / tempo2, 3),
-            "end": round(act2_offset + w["end"] / tempo2, 3),
-        })
-
-    # Concatenate Act 1 + silence + Act 2 + 1.5s tail hold
-    gap_ms = int(round(gap_sec * 1000))
-    tail_sec = max(1.2, 50.0 - (d1_fit + gap_sec + d2_fit))
-    subprocess.run(
-        [
-            "ffmpeg", "-y", "-i", p1_fit, "-i", p2_fit,
-            "-filter_complex",
-            f"[0:a]aresample=44100,aformat=channel_layouts=stereo,apad=pad_dur={gap_sec:.3f}[a1];[1:a]aresample=44100,aformat=channel_layouts=stereo,apad=pad_dur={tail_sec:.3f}[a2];[a1][a2]concat=n=2:v=0:a=1[outa]",
-            "-map", "[outa]", "-c:a", "libmp3lame", "-q:a", "2", out_voice,
-        ],
-        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-
-    total_dur = get_duration(out_voice)
-    return timings, round(reveal_sec, 3), round(total_dur, 3)
-
-
-def build_cinematic_soundtrack(voice_mp3: str, out_mp3: str, reveal_sec: float, total_dur: float):
-    """Layer Voice + Tense Act-1 BGM + 10s Synthesized Sub-Bass Shockwave + Epic Act-2 BGM."""
+    # Mix dialogue + Tense Act-1 BGM + 10s Impact Thunder/Bass Drop + Epic Act-2 BGM
     calm_bgm = os.path.join(BGM_DIR, "thriller_suspense.mp3")
     epic_bgm = os.path.join(BGM_DIR, "mass_action.mp3")
     if not os.path.exists(calm_bgm):
@@ -249,48 +271,47 @@ def build_cinematic_soundtrack(voice_mp3: str, out_mp3: str, reveal_sec: float, 
     if not os.path.exists(epic_bgm):
         epic_bgm = calm_bgm
 
-    # Synthesize 1.8s sub-bass power drop + shockwave transient right at reveal_sec
-    sfx_wav = os.path.join(os.path.dirname(out_mp3), "impact_drop.wav")
+    sfx_wav = os.path.join(work_dir, "impact_drop.wav")
     subprocess.run(
         [
             "ffmpeg", "-y", "-f", "lavfi", "-i",
-            "aevalsrc=0.75*sin(2*PI*(95*exp(-2.8*t)+28)*t)*exp(-1.9*t)+0.25*(random(0)-0.5)*exp(-5.5*t):s=44100:d=2.2",
+            "aevalsrc=0.8*sin(2*PI*(110*exp(-3.0*t)+30)*t)*exp(-1.8*t)+0.3*(random(0)-0.5)*exp(-5.0*t):s=44100:d=2.2",
             sfx_wav,
         ],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
 
+    mixed_mp3 = os.path.join(work_dir, "cinema_audio.mp3")
     delay_ms = max(0, int(round((reveal_sec - 0.05) * 1000)))
-    fade_out_t = max(0.5, total_dur - 1.6)
+    fade_out_t = max(0.5, total_dur - 1.4)
 
     if os.path.exists(calm_bgm) and os.path.exists(epic_bgm):
         fc = (
-            f"[1:a]atrim=0:{reveal_sec + 0.6:.3f},afade=t=in:st=0:d=0.6,afade=t=out:st={reveal_sec:.3f}:d=0.6,volume=0.16[b1];"
+            f"[1:a]atrim=0:{reveal_sec + 0.5:.3f},afade=t=in:st=0:d=0.5,afade=t=out:st={reveal_sec:.3f}:d=0.5,volume=0.14[b1];"
             f"[2:a]atrim=12:{12 + (total_dur - reveal_sec) + 1.0:.3f},asetpts=PTS-STARTPTS,"
-            f"afade=t=in:st=0:d=0.35,afade=t=out:st={max(0.5, total_dur - reveal_sec - 1.5):.3f}:d=1.4,"
-            f"adelay={int(reveal_sec*1000)}|{int(reveal_sec*1000)},volume=0.22[b2];"
-            f"[3:a]adelay={delay_ms}|{delay_ms},volume=0.55[sfx];"
-            f"[0:a]volume=1.18[v];"
-            f"[v][b1][b2][sfx]amix=inputs=4:duration=first:normalize=0,afade=t=out:st={fade_out_t:.3f}:d=1.5[mix]"
+            f"afade=t=in:st=0:d=0.35,afade=t=out:st={max(0.5, total_dur - reveal_sec - 1.4):.3f}:d=1.3,"
+            f"adelay={int(reveal_sec*1000)}|{int(reveal_sec*1000)},volume=0.20[b2];"
+            f"[3:a]adelay={delay_ms}|{delay_ms},volume=0.58[sfx];"
+            f"[0:a]volume=1.25[v];"
+            f"[v][b1][b2][sfx]amix=inputs=4:duration=first:normalize=0,afade=t=out:st={fade_out_t:.3f}:d=1.3[mix]"
         )
         subprocess.run(
             [
                 "ffmpeg", "-y",
-                "-i", voice_mp3, "-stream_loop", "-1", "-i", calm_bgm, "-stream_loop", "-1", "-i", epic_bgm, "-i", sfx_wav,
-                "-filter_complex", fc, "-map", "[mix]", "-c:a", "libmp3lame", "-q:a", "2", out_mp3,
+                "-i", voice_master, "-stream_loop", "-1", "-i", calm_bgm, "-stream_loop", "-1", "-i", epic_bgm, "-i", sfx_wav,
+                "-filter_complex", fc, "-map", "[mix]", "-c:a", "libmp3lame", "-q:a", "2", mixed_mp3,
             ],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
     else:
-        shutil.copyfile(voice_mp3, out_mp3)
+        shutil.copyfile(voice_master, mixed_mp3)
 
-
-class _QuietHandler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, format, *args):
-        pass
+    return timeline_beats, all_words, mixed_mp3, reveal_sec, total_dur
 
 
 class _StudioHttpServer:
+    """Supports HTTP 206 Byte-Range requests so Chromium <video> seeking works reliably."""
+
     def __init__(self, routes: dict):
         self.routes = routes
         handler = self._make_handler()
@@ -318,14 +339,36 @@ class _StudioHttpServer:
                             ".html": "text/html",
                             ".js": "application/javascript",
                             ".mjs": "application/javascript",
+                            ".mp4": "video/mp4",
                             ".png": "image/png",
                             ".jpg": "image/jpeg",
                             ".json": "application/json",
                         }.get(ext, "application/octet-stream")
+                        size = os.path.getsize(fp)
+                        rng = self.headers.get("Range")
+                        if rng and rng.startswith("bytes="):
+                            parts = rng.replace("bytes=", "").split("-")
+                            start = int(parts[0]) if parts[0] else 0
+                            end = int(parts[1]) if len(parts) > 1 and parts[1] else size - 1
+                            end = min(end, size - 1)
+                            length = max(0, end - start + 1)
+                            with open(fp, "rb") as f:
+                                f.seek(start)
+                                data = f.read(length)
+                            self.send_response(206)
+                            self.send_header("Content-Type", ctype)
+                            self.send_header("Accept-Ranges", "bytes")
+                            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                            self.send_header("Content-Length", str(len(data)))
+                            self.end_headers()
+                            self.wfile.write(data)
+                            return
+
                         with open(fp, "rb") as f:
                             data = f.read()
                         self.send_response(200)
                         self.send_header("Content-Type", ctype)
+                        self.send_header("Accept-Ranges", "bytes")
                         self.send_header("Content-Length", str(len(data)))
                         self.end_headers()
                         self.wfile.write(data)
@@ -343,14 +386,7 @@ class _StudioHttpServer:
         self.httpd.server_close()
 
 
-def render_threejs_cinema(
-    manifest: dict,
-    audio_mp3: str,
-    out_mp4: str,
-    job_dir: str,
-    fps: int = 30,
-):
-    """Render every frame deterministically in Three.js WebGL2 Chromium and pipe directly into NVENC."""
+def render_threejs_video_cinema(manifest: dict, audio_mp3: str, out_mp4: str, job_dir: str, fps: int = 30):
     from playwright.sync_api import sync_playwright
 
     W, H = manifest["width"], manifest["height"]
@@ -381,19 +417,19 @@ def render_threejs_cinema(
                 )
                 page = browser.new_page(viewport={"width": W, "height": H})
                 page.goto(url, wait_until="networkidle")
-                page.evaluate("(m) => window.initCinema(m)", manifest)
+                page.evaluate("async (m) => await window.initCinema(m)", manifest)
 
                 preview_dst = os.path.join(ABHI_ROOT, "media", "videos", "latest_preview.png")
                 t0_wall = time.time()
 
                 for f_idx in range(total_frames):
                     t_sec = f_idx / float(fps)
-                    page.evaluate("(t) => window.renderAt(t)", t_sec)
-                    jpg_bytes = page.screenshot(type="jpeg", quality=93)
+                    page.evaluate("async (t) => await window.renderAt(t)", t_sec)
+                    jpg_bytes = page.screenshot(type="jpeg", quality=92)
                     ff.stdin.write(jpg_bytes)
 
                     if f_idx % 30 == 0 or f_idx == total_frames - 1:
-                        pct = 55 + int(40 * (f_idx + 1) / max(1, total_frames))
+                        pct = 62 + int(34 * (f_idx + 1) / max(1, total_frames))
                         elapsed = max(0.1, time.time() - t0_wall)
                         rate_fps = (f_idx + 1) / elapsed
                         eta = int((total_frames - f_idx - 1) / max(0.2, rate_fps))
@@ -403,13 +439,12 @@ def render_threejs_cinema(
                             except Exception:
                                 pass
                         _write_live({
-                            "stage": f"4/4 Rendering Three.js Cinema ({f_idx+1}/{total_frames})",
+                            "stage": f"4/4 Rendering Three.js VideoFX ({f_idx+1}/{total_frames})",
                             "current_frame": f_idx + 1,
                             "total_frames": total_frames,
                             "render_pct": pct,
                             "eta_sec": eta,
                         })
-
                 browser.close()
         finally:
             if ff.stdin:
@@ -417,16 +452,13 @@ def render_threejs_cinema(
             ff.wait()
 
     subprocess.run(
-        [
-            "ffmpeg", "-y", "-i", raw_video, "-i", audio_mp3,
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out_mp4,
-        ],
+        ["ffmpeg", "-y", "-i", raw_video, "-i", audio_mp3, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out_mp4],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
 
 
 def run_three_cinema(
-    topic: str = "Underestimated Quiet Man True Power Reveal",
+    topic: str = "Underestimated Quiet Man 10s Power Reveal",
     lang: str = "en",
     genre: str = "motivation",
     aspect: str = "9:16",
@@ -435,96 +467,80 @@ def run_three_cinema(
     fps: int = 30,
 ) -> dict:
     ts = int(time.time())
-    slug = re.sub(r"[^a-zA-Z0-9]+", "_", topic.lower()).strip("_")[:26] or "cinema"
-    job_dir = os.path.join(ABHI_ROOT, "media", "videos", f"three_{genre}_{ts}_{lang}_{slug}")
+    slug = re.sub(r"[^a-zA-Z0-9]+", "_", topic.lower()).strip("_")[:24] or "cinema"
+    job_dir = os.path.join(ABHI_ROOT, "media", "videos", f"three_vid_{genre}_{ts}_{lang}_{slug}")
     os.makedirs(job_dir, exist_ok=True)
-
     W, H = (1080, 1920) if aspect == "9:16" else (1920, 1080)
 
     _write_live({
         "status": "running", "topic": topic, "lang": lang, "style": "threejs", "genre": genre,
-        "stage": "1/4 Choreographing 50s Two-Act Screenplay", "render_pct": 5, "job_dir": job_dir,
+        "stage": "1/4 Drafting Multi-Character Dialogue Screenplay (RAG + abhi:latest)", "render_pct": 5, "job_dir": job_dir,
     })
 
     if preset == "underdog" and lang == "en":
-        plan = UNDERDOG_POWER_SCRIPT
+        plan = UNDERDOG_DIALOGUE_SCRIPT
     else:
         try:
-            plan = _ollama_plan(topic, genre, lang, model)
+            plan = _ollama_rag_dialogue_plan(topic, genre, lang, model)
         except Exception:
-            plan = UNDERDOG_POWER_SCRIPT
+            plan = UNDERDOG_DIALOGUE_SCRIPT
 
-    hook_text = re.sub(r"\*\*|__|`|#", "", plan["hook_text"]).strip()
-    payoff_text = re.sub(r"\*\*|__|`|#", "", plan["payoff_text"]).strip()
-    full_narration = f"{hook_text} {payoff_text}"
+    beats = plan.get("beats", UNDERDOG_DIALOGUE_SCRIPT["beats"])
+    reveal_idx = min(len(beats) - 1, max(1, int(plan.get("reveal_beat_index", 3))))
+    full_dialogue = "\n".join(f"[{b['speaker'].upper()}]: {b['text']}" for b in beats)
 
-    _write_live({"stage": "2/4 Neural Voice + WordBoundary + Sub-Bass Drop", "render_pct": 15})
-    voice_raw = os.path.join(job_dir, "voice_two_act.mp3")
-    mixed_mp3 = os.path.join(job_dir, "cinema_audio.mp3")
-    words, reveal_sec, total_dur = synth_two_act_voice(hook_text, payoff_text, voice_raw, lang=lang)
-    build_cinematic_soundtrack(voice_raw, mixed_mp3, reveal_sec, total_dur)
+    _write_live({"stage": "2/4 Synthesizing Multi-Character Voices + 10s Drop SFX", "render_pct": 16})
+    timeline_beats, all_words, mixed_mp3, reveal_sec, total_dur = build_multi_character_audio(beats, reveal_idx, job_dir, lang=lang)
 
-    shots_cfg = plan.get("shots", UNDERDOG_POWER_SCRIPT["shots"])
-    prompts = [s["prompt"] for s in shots_cfg]
-
-    _write_live({"stage": f"3/4 Generating {len(prompts)} Real-Human Scenes on RTX 5050", "render_pct": 28})
-    scenes_dir = os.path.join(job_dir, "scenes")
-    img_paths = generate_photoreal_scenes(
-        prompts, scenes_dir, width=W, height=H,
+    _write_live({"stage": f"3/4 Generating {len(beats)} Moving Real-Human AI Video Clips (AnimateDiff)", "render_pct": 26})
+    clips_dir = os.path.join(job_dir, "clips")
+    shot_specs = [
+        {"prompt": b["prompt"], "duration": timeline_beats[i]["dur"]}
+        for i, b in enumerate(beats)
+    ]
+    clip_paths = generate_moving_video_clips(
+        shot_specs, clips_dir, width=W, height=H,
         progress_cb=lambda i, n, p: _write_live({
-            "stage": f"3/4 Synthesizing Real-Human Scene {i}/{n}",
-            "render_pct": 28 + int(16 * i / max(1, n)),
+            "stage": f"3/4 Synthesizing Moving Video Clip {i}/{n} (RTX 5050)",
+            "render_pct": 26 + int(34 * i / max(1, n)),
         }),
     )
-    unload_cinema_pipe()
+    unload_animatediff()
 
-    _write_live({"stage": "3.5/4 Extracting AI Depth Maps (Depth-Anything-V2)", "render_pct": 48})
-    depths_dir = os.path.join(job_dir, "depths")
-    depth_paths = generate_depth_maps(img_paths, depths_dir)
-    unload_depth()
-
-    # Align shot timeline cleanly around reveal_sec (~10.0s): first 3 shots occupy Act 1 (0 -> reveal_sec), remaining occupy Act 2
-    act1_n = min(3, max(1, len(shots_cfg) // 3))
-    act2_n = max(1, len(shots_cfg) - act1_n)
     built_shots = []
-    cur_t = 0.0
-    for i, sc in enumerate(shots_cfg):
-        if i < act1_n:
-            seg_d = reveal_sec / float(act1_n)
-        else:
-            seg_d = (total_dur - reveal_sec) / float(act2_n)
-        end_t = total_dur if i == len(shots_cfg) - 1 else round(cur_t + seg_d, 3)
+    for i, b in enumerate(beats):
+        tb = timeline_beats[i]
         built_shots.append({
-            "start": round(cur_t, 3),
-            "end": end_t,
-            "image_url": f"/job/scenes/{os.path.basename(img_paths[i])}",
-            "depth_url": f"/job/depths/{os.path.basename(depth_paths[i])}",
-            "camera_motion": sc.get("camera_motion", "dolly_in"),
-            "focus_depth": sc.get("focus_depth", 0.65),
-            "anamorphic": bool(sc.get("anamorphic", i >= act1_n)),
-            "impact": bool(sc.get("impact", i == act1_n)),
-            "is_last": i == len(shots_cfg) - 1,
+            "start": tb["start"],
+            "end": total_dur if i == len(beats) - 1 else tb["end"],
+            "video_url": f"/job/clips/{os.path.basename(clip_paths[i])}",
+            "camera_motion": b.get("camera_motion", "dolly_in"),
+            "anamorphic": bool(b.get("anamorphic", i >= reveal_idx)),
+            "impact": bool(b.get("impact", i == reveal_idx)),
+            "is_last": i == len(beats) - 1,
         })
-        cur_t = end_t
 
     three_manifest = {
         "width": W,
         "height": H,
         "duration": total_dur,
         "reveal_sec": reveal_sec,
-        "words": words,
+        "words": all_words,
         "shots": built_shots,
     }
     with open(os.path.join(job_dir, "three_manifest.json"), "w", encoding="utf-8") as f:
         json.dump(three_manifest, f, indent=2)
 
     out_mp4 = os.path.join(job_dir, "final_reel.mp4")
-    render_threejs_cinema(three_manifest, mixed_mp3, out_mp4, job_dir, fps=fps)
+    render_threejs_video_cinema(three_manifest, mixed_mp3, out_mp4, job_dir, fps=fps)
 
-    # Set hero reveal frame (shot 4 / index 3) as striking thumbnail
-    thumb_src = img_paths[min(3, len(img_paths) - 1)]
+    # Extract striking thumbnail directly from hero reveal clip
     thumb_dst = os.path.join(job_dir, "thumbnail.png")
-    shutil.copyfile(thumb_src, thumb_dst)
+    reveal_clip = clip_paths[min(reveal_idx, len(clip_paths) - 1)]
+    subprocess.run(
+        ["ffmpeg", "-y", "-ss", "0.5", "-i", reveal_clip, "-frames:v", "1", thumb_dst],
+        check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
 
     dur = round(get_duration(out_mp4), 2)
     result = {
@@ -533,13 +549,14 @@ def run_three_cinema(
         "video_path": out_mp4,
         "thumbnail_path": thumb_dst,
         "title": plan.get("title", topic),
-        "narration": full_narration,
+        "narration": full_dialogue,
         "lang": lang,
         "style": "threejs",
         "genre": genre,
         "aspect": aspect,
         "reveal_sec": reveal_sec,
         "duration_sec": dur,
+        "clips_count": len(clip_paths),
         "created_at": time.time(),
     }
     with open(os.path.join(job_dir, "manifest.json"), "w", encoding="utf-8") as f:
@@ -551,7 +568,7 @@ def run_three_cinema(
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--topic", default="Underestimated Quiet Man True Power Reveal")
+    ap.add_argument("--topic", default="Underestimated Quiet Man 10s Power Reveal")
     ap.add_argument("--lang", default="en", choices=["en", "te", "hi"])
     ap.add_argument("--genre", default="motivation")
     ap.add_argument("--aspect", default="9:16", choices=["9:16", "16:9"])

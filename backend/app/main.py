@@ -30,6 +30,7 @@ from backend.app.api.v1.swarm import router as swarm_router
 from backend.app.api.v1.conversations import router as conversations_router
 from backend.app.api.v1.architecture import router as architecture_router
 from backend.app.api.v1.youtube_studio import router as youtube_studio_router
+from backend.app.api.v1.ai_core import router as ai_core_router
 from backend.app.api.websockets.telemetry import router as ws_router
 
 # Load Blast legacy backend (.env.blast + routers) into sys.path
@@ -118,12 +119,15 @@ async def lifespan(app: FastAPI):
         from backend.app.cognitive.multi_agent.daily_evolution import daily_evolution_service
 
         async def run_evolution_scheduler():
-            await asyncio.sleep(5)
-            await asyncio.to_thread(daily_evolution_service.execute_daily_evolution_cycle)
+            await asyncio.sleep(15)
+            try:
+                await daily_evolution_service.execute_daily_evolution_cycle()
+            except Exception as ex:
+                logger.error(f"Initial evolution cycle error: {ex}")
             while True:
                 await asyncio.sleep(86400)
                 try:
-                    await asyncio.to_thread(daily_evolution_service.execute_daily_evolution_cycle)
+                    await daily_evolution_service.execute_daily_evolution_cycle()
                 except Exception as ex:
                     logger.error(f"Error during daily evolution cycle: {ex}")
 
@@ -194,6 +198,7 @@ from backend.app.api.v1.auth import router as auth_router
 # Register API Routers
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(youtube_studio_router, prefix="/api/v1")
+app.include_router(ai_core_router, prefix="/api/v1")
 
 # Mount real Blast YouTube Automation routers under /api/*
 try:
