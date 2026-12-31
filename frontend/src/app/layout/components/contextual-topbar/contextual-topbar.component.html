@@ -129,6 +129,24 @@
 
             @if (isMoreDropdownOpen()) {
               <div class="more-nav-sheet position-absolute font-monospace" (click)="$event.stopPropagation()">
+                <a routerLink="/youtube-studio" class="more-sheet-item" (click)="closeMoreDropdown()" [class.active]="isActive('/youtube-studio')">
+                  <span class="item-icon">📺</span>
+                  <div class="item-meta">
+                    <span class="item-title">YouTube AI Studio</span>
+                  </div>
+                </a>
+                <a routerLink="/video-gallery" class="more-sheet-item" (click)="closeMoreDropdown()" [class.active]="isActive('/video-gallery')">
+                  <span class="item-icon">🎬</span>
+                  <div class="item-meta">
+                    <span class="item-title">Generated Videos Gallery</span>
+                  </div>
+                </a>
+                <a routerLink="/youtube-analytics" class="more-sheet-item" (click)="closeMoreDropdown()" [class.active]="isActive('/youtube-analytics')">
+                  <span class="item-icon">📈</span>
+                  <div class="item-meta">
+                    <span class="item-title">YouTube Analytics & 3x Schedule</span>
+                  </div>
+                </a>
                 <a routerLink="/applications" class="more-sheet-item" (click)="closeMoreDropdown()" [class.active]="isActive('/applications')">
                   <span class="item-icon">💻</span>
                   <div class="item-meta">

@@ -38,6 +38,7 @@ export class AppSidebarComponent {
         { route: '/home', label: 'Home', icon: '🖥️' },
         { route: '/youtube-studio', label: 'YouTube Studio', icon: '📺' },
         { route: '/video-gallery', label: 'Video Gallery', icon: '🎬' },
+        { route: '/youtube-analytics', label: 'YT Analytics', icon: '📈' },
         { route: '/core', label: 'Arc Core', icon: '🌀' },
         { route: '/workspace', label: 'Workspace', icon: '🛰️' }
       ]

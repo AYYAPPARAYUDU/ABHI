@@ -28,6 +28,13 @@ export const routes: Routes = [
       )
   },
   {
+    path: 'youtube-analytics',
+    loadComponent: () =>
+      import('./features/youtube-analytics/youtube-analytics-page.component').then(
+        (m) => m.YouTubeAnalyticsPageComponent
+      )
+  },
+  {
     path: 'core',
     loadComponent: () =>
       import('./features/core/pages/core-page/core-page.component').then(

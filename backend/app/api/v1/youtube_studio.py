@@ -223,3 +223,33 @@ async def get_studio_analytics():
         "by_style": by_style,
         "oauth_connected": os.path.exists(YT_PROJECT_TOKENS),
     }
+
+
+SCHEDULE_FILE = os.path.join(VIDEOS_DIR, "daily_schedule.json")
+
+
+@router.get("/schedule")
+async def get_daily_schedule():
+    if os.path.exists(SCHEDULE_FILE):
+        try:
+            with open(SCHEDULE_FILE, "r", encoding="utf-8") as f:
+                return {"success": True, "slots": json.load(f)}
+        except Exception:
+            pass
+    return {
+        "success": True,
+        "slots": [
+            {"slot": 1, "label": "Slot 1 · Morning", "time_ist": "09:00", "genre": "comedy", "lang": "te", "enabled": True, "window_note": "Morning commute & early viewers"},
+            {"slot": 2, "label": "Slot 2 · Evening", "time_ist": "17:30", "genre": "story", "lang": "te", "enabled": True, "window_note": "Peak India after-work/college traffic"},
+            {"slot": 3, "label": "Slot 3 · Night Prime", "time_ist": "21:00", "genre": "horror", "lang": "en", "enabled": True, "window_note": "India night + Global daytime prime"},
+        ],
+    }
+
+
+@router.post("/schedule")
+async def save_daily_schedule(body: dict):
+    os.makedirs(VIDEOS_DIR, exist_ok=True)
+    slots = body.get("slots", [])
+    with open(SCHEDULE_FILE, "w", encoding="utf-8") as f:
+        json.dump(slots, f, indent=2)
+    return {"success": True, "slots": slots}

@@ -231,7 +231,9 @@
 
 /* --- CENTER CLUSTER: Sovereign Nav Rail --- */
 .navbar-center-cluster {
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
+  z-index: 1050;
 }
 
 .sovereign-nav-rail {
